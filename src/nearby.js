@@ -3,6 +3,7 @@
 // Pravidla služeb: identifikovat se v User-Agent, max. 1 dotaz za sekundu, výsledky cachovat.
 
 const UA = 'NakupniAppka/1.0 (osobni nakupni seznam)';
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 // Rozpoznání řetězce z tagů OSM (brand / name / operator). Pořadí je důležité (Flop Top před Flop).
@@ -69,10 +70,14 @@ async function geocode(q) {
 async function shopsAround(center, radiusKm) {
   const r = Math.round(Math.min(Math.max(radiusKm, 1), 30) * 1000);
   const query = `[out:json][timeout:25];nwr["shop"~"^(supermarket|convenience|chemist|discount|department_store|variety_store|wholesale|general)$"](around:${r},${center.lat},${center.lon});out center tags;`;
-  const d = await getJson('https://overpass-api.de/api/interpreter', {
-    method: 'POST', body: new URLSearchParams({ data: query }),
-  });
-  return summarize(d.elements, center);
+  let lastErr;
+  for (const url of OVERPASS) { // hlavní server bývá přetížený, pak zkusit zrcadlo
+    try {
+      const d = await getJson(url, { method: 'POST', body: new URLSearchParams({ data: query }) });
+      return summarize(d.elements, center);
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
 }
 
 const cache = new Map();
