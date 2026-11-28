@@ -48,3 +48,23 @@ test('skutečná struktura kupi.cz (discount_row)', () => {
   assert.deepEqual([o.shop, o.price, o.discount, o.amount, o.validTo, o.name], ['Tesco', 25.9, 35, '100 g', 'úterý 1. 12.', 'Šunka Zvonařka nejvyšší jakosti LE&CO']);
   assert.equal(o.url, 'https://www.kupi.cz/letak/tesco-supermarket-letak-423?page=2&map=1');
 });
+
+const { matchesQuery, parseAmount } = require('../src/kupi');
+test('shoda názvu s hledanou položkou', () => {
+  assert.ok(matchesQuery('Máslo Tatra', 'máslo'));
+  assert.ok(!matchesQuery('Margarín máslová příchuť Perla', 'máslo'));
+  assert.ok(matchesQuery('Mléko polotučné', 'mléko'));
+  assert.ok(!matchesQuery('Mléčná čokoláda Milka', 'mléko'));
+  assert.ok(!matchesQuery('Šunkový salám', 'šunka'));
+  assert.ok(matchesQuery('Rohlík tukový', 'rohlíky'));
+  assert.ok(matchesQuery('Toaletní papír 3vrstvý Zewa', 'toaletní papír'));
+});
+test('balení a cena za jednotku', () => {
+  assert.deepEqual(parseAmount('250 g'), { qty: 0.25, unit: 'kg' });
+  assert.deepEqual(parseAmount('6x 0.5 l'), { qty: 3, unit: 'l' });
+  assert.deepEqual(parseAmount('10 ks'), { qty: 10, unit: 'ks' });
+  const best = bestPerShop([
+    { shop: 'Albert', price: 259, unit: 'l', unitPrice: 51.8 }, { shop: 'Albert', price: 25.9, unit: 'l', unitPrice: 51.8 },
+    { shop: 'Tesco', price: 245.9, unit: 'l', unitPrice: 81.97 }, { shop: 'Tesco', price: 10.9, unit: 'l', unitPrice: 21.8 }]);
+  assert.deepEqual(best.map(o => o.shop), ['Tesco', 'Albert']);
+});

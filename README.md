@@ -5,7 +5,7 @@ Nákupní seznam ve stylu Listonicu (bez reklam) s porovnáním slevových akcí
 ## Funkce
 - **Domů**: poslední seznamy s počtem koupených položek (např. `1/9`), tlačítko **＋ Nový seznam** s pojmenováním.
 - **Seznam**: položky s kolečkem pro odškrtnutí a piktogramem kategorie (🥖 pečivo, 🥩 maso, 🍎 ovoce…), řazené podle kategorií. Koupené se přesunou dolů.
-- **Akce**: ke každé položce se dohledají slevy a zobrazí se **loga obchodů v kolečku**. Nejlevnější obchod má ★, pod názvem je „od 25,90 Kč v Albert (−52 %)“. Klepnutím na loga se otevře přehled všech nabídek.
+- **Akce**: ke každé položce se dohledají slevy a zobrazí se **loga obchodů v kolečku** (`public/logos/`, převzatá z kupi.cz). Obchody se porovnávají podle ceny za kg / l / ks, takže 6× 0,5 l a jedna lahev se srovnají férově. Nejlevnější obchod má ★, pod názvem je „od 25,90 Kč v Albert (−52 %)“. Klepnutím na loga se otevře přehled všech nabídek.
 - **Nejvýhodnější obchod**: nad seznamem i na domovské stránce je vidět, kde máš nejvíc položek nejlevněji. Počítá se z celého seznamu včetně odškrtnutých položek, takže se doporučení během nákupu nemění.
 - **Databáze ~430 položek** v 21 kategoriích (`public/products.json`) s kreslenými ikonami (`public/icons/`). Nové položky se automaticky zařadí do kategorie (např. „kuřecí řízek“ → maso) a **ukládají se do paměti**. Když kategorii změníš, aplikace si to zapamatuje. Nejčastěji kupované položky se nabízejí jako první.
 - Úprava položky (množství, jednotka, poznámka, kategorie), přejmenování/duplikace/sdílení/mazání seznamu.

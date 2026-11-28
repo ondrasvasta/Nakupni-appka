@@ -4,7 +4,8 @@
 
 const SHOPS = [
   'Albert', 'Billa', 'Lidl', 'Kaufland', 'Penny', 'Tesco', 'Globus', 'Norma',
-  'COOP', 'Makro', 'Ratio', 'Terno', 'Tamda', 'Hruška', 'Flop', 'Trefa',
+  'COOP', 'Makro', 'Ratio', 'Terno', 'Tamda', 'Hruška', 'Flop Top', 'Flop', 'Trefa',
+  'ESO MARKET', 'Košík.cz', 'Vyplatíse',
   'Rossmann', 'dm', 'Teta', 'Pepco', 'Action', 'JIP', 'Žabka', 'Bala', 'CBA',
 ];
 
@@ -62,9 +63,12 @@ function fromKupiRows(html) {
     const valid = validity ? stripTags(validity[2]).replace(/^do\s+/i, '') : null;
     const leaflet = (row.match(/href="(\/letak\/[^"]+)"/) || [])[1];
     const logo = (row.match(/<img[^>]+src="(https:\/\/img\.kupi\.cz\/[^"]*loga_shopy[^"]+)"/) || [])[1] || null;
+    const titled = (row.match(/title="Prohlédnout leták .*? s akcí ([^"]+)"/) || [])[1];
+    const unit = parseAmount(amount);
     out.push({
       shop: normShop(shopRaw) || shopRaw.trim(), price, discount: pct ? +pct[1] : null,
-      name: names[attr('product')] || null, amount: amount || null, validTo: valid,
+      name: names[attr('product')] || (titled && decodeEntities(titled)) || null, amount: amount || null, validTo: valid,
+      unit: unit && unit.unit, unitPrice: unit ? Math.round(price / unit.qty * 100) / 100 : null,
       url: leaflet ? 'https://www.kupi.cz' + decodeEntities(leaflet) : null, logo,
     });
   }
@@ -156,14 +160,50 @@ function parseKupi(html) {
   return { strategy: null, offers: [] };
 }
 
-// Nejlepší (nejnižší) nabídka pro každý obchod, seřazeno od nejlevnější.
+// Balení „250 g“, „6x 0.5 l“, „1 kg“, „10 ks“ → množství v kg / l / ks
+function parseAmount(str) {
+  if (!str) return null;
+  const m = String(str).toLowerCase().replace(/,/g, '.').match(/(?:(\d+)\s*x\s*)?(\d+(?:\.\d+)?)\s*(kg|g|ml|l|ks)\b/);
+  if (!m) return null;
+  let qty = (m[1] ? +m[1] : 1) * parseFloat(m[2]);
+  let unit = m[3];
+  if (unit === 'g') { qty /= 1000; unit = 'kg'; }
+  if (unit === 'ml') { qty /= 1000; unit = 'l'; }
+  return qty > 0 ? { qty, unit } : null;
+}
+
+// Porovnávací cena: za kg / l / ks, pokud ji mají všechny nabídky ve stejné jednotce, jinak cena balení.
+function compareKey(offers) {
+  const units = new Set(offers.map(o => o.unit || null));
+  const ok = units.size === 1 && !units.has(null);
+  return o => ok ? o.unitPrice : o.price;
+}
+
+// Nejlepší (nejlevnější) nabídka pro každý obchod, seřazeno od nejlevnější.
 function bestPerShop(offers) {
+  // převažující jednotka (kg / l / ks) – porovnávají se jen nabídky v ní
+  const count = {};
+  for (const o of offers) if (o.unit) count[o.unit] = (count[o.unit] || 0) + 1;
+  const main = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+  const pool = main ? offers.filter(o => !o.unit || o.unit === main) : offers;
+  const key = compareKey(pool.filter(o => o.unit === main).length === pool.length ? pool : pool.map(o => ({ ...o, unit: null })));
   const map = new Map();
-  for (const o of offers) {
+  for (const o of pool) {
     const cur = map.get(o.shop);
-    if (!cur || o.price < cur.price) map.set(o.shop, o);
+    if (!cur || key(o) < key(cur)) map.set(o.shop, o);
   }
-  return [...map.values()].sort((a, b) => a.price - b.price);
+  return [...map.values()].sort((a, b) => key(a) - key(b));
+}
+
+// Odpovídá název produktu hledané položce? („máslo“ ano: „Máslo Tatra“, ne: „Margarín máslová příchuť“)
+const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function matchesQuery(name, query) {
+  if (!name) return true;
+  const words = fold(name).split(/[^a-z0-9]+/).filter(Boolean);
+  return fold(query).split(/[^a-z0-9]+/).filter(w => w.length >= 3).every(q => {
+    const stem = q.length > 4 ? q.slice(0, -1) : q;
+    return words.some(w => w.startsWith(stem) && w.length - q.length <= 1);
+  });
 }
 
 function slug(q) {
@@ -188,7 +228,8 @@ async function fetchKupi(query) {
       });
       if (!res.ok) { lastErr = new Error(`HTTP ${res.status}`); continue; }
       const { offers, strategy } = parseKupi(await res.text());
-      if (offers.length) return { source: url, strategy, offers: bestPerShop(offers) };
+      const relevant = offers.filter(o => matchesQuery(o.name, query));
+      if (relevant.length) return { source: url, strategy, offers: bestPerShop(relevant) };
     } catch (e) { lastErr = e; }
   }
   if (lastErr) throw lastErr;
@@ -213,4 +254,4 @@ function demoDeals(query) {
   return { source: 'demo', strategy: 'demo', offers: bestPerShop(offers) };
 }
 
-module.exports = { parseKupi, bestPerShop, fetchKupi, demoDeals, SHOPS };
+module.exports = { parseKupi, bestPerShop, fetchKupi, demoDeals, matchesQuery, parseAmount, SHOPS };

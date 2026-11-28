@@ -3,31 +3,35 @@
 
 // ---------- Obchody: barvy a zkratky pro logo v kolečku ----------
 const SHOPS = {
-  Lidl: { bg: '#0050aa', fg: '#ffe500', t: 'Lidl' },
-  Kaufland: { bg: '#e10915', fg: '#fff', t: 'K' },
-  Albert: { bg: '#1e9e3e', fg: '#fff', t: 'A' },
-  Billa: { bg: '#ffe500', fg: '#e30613', t: 'Billa' },
-  Penny: { bg: '#cd1414', fg: '#fff', t: 'P' },
-  Tesco: { bg: '#00539f', fg: '#fff', t: 'T' },
-  Globus: { bg: '#00843d', fg: '#ffd200', t: 'G' },
-  Norma: { bg: '#e2001a', fg: '#fff', t: 'N' },
-  COOP: { bg: '#f39200', fg: '#fff', t: 'CO' },
-  Makro: { bg: '#003d7c', fg: '#ffcc00', t: 'M' },
-  Ratio: { bg: '#e4002b', fg: '#fff', t: 'R' },
-  Terno: { bg: '#d6001c', fg: '#fff', t: 'Te' },
-  Tamda: { bg: '#0081c6', fg: '#fff', t: 'Ta' },
-  Hruška: { bg: '#8dc63f', fg: '#fff', t: 'H' },
-  Flop: { bg: '#ffd400', fg: '#d0021b', t: 'F' },
-  Trefa: { bg: '#e30613', fg: '#fff', t: 'Tr' },
-  Rossmann: { bg: '#c3002f', fg: '#fff', t: 'Ro' },
-  dm: { bg: '#fff', fg: '#002878', t: 'dm' },
-  Teta: { bg: '#e6007e', fg: '#fff', t: 'Te' },
-  Pepco: { bg: '#0d2c6c', fg: '#fff', t: 'Pe' },
+  Lidl: { bg: '#0050aa', fg: '#ffe500', t: 'Lidl', img: 'logos/lidl.png' },
+  Kaufland: { bg: '#e10915', fg: '#fff', t: 'K', img: 'logos/kaufland.png' },
+  Albert: { bg: '#1e9e3e', fg: '#fff', t: 'A', img: 'logos/albert.png' },
+  Billa: { bg: '#ffe500', fg: '#e30613', t: 'Billa', img: 'logos/billa.png' },
+  Penny: { bg: '#cd1414', fg: '#fff', t: 'P', img: 'logos/penny.png' },
+  Tesco: { bg: '#00539f', fg: '#fff', t: 'T', img: 'logos/tesco.png' },
+  Globus: { bg: '#00843d', fg: '#ffd200', t: 'G', img: 'logos/globus.png' },
+  Norma: { bg: '#e2001a', fg: '#fff', t: 'N', img: 'logos/norma.png' },
+  COOP: { bg: '#f39200', fg: '#fff', t: 'CO', img: 'logos/coop.png' },
+  Makro: { bg: '#003d7c', fg: '#ffcc00', t: 'M', img: 'logos/makro.png' },
+  Ratio: { bg: '#e4002b', fg: '#fff', t: 'R', img: 'logos/ratio.png' },
+  Terno: { bg: '#d6001c', fg: '#fff', t: 'Te', img: 'logos/terno.png' },
+  Tamda: { bg: '#0081c6', fg: '#fff', t: 'Ta', img: 'logos/tamda.png' },
+  Hruška: { bg: '#8dc63f', fg: '#fff', t: 'H', img: 'logos/hruska.png' },
+  Flop: { bg: '#ffd400', fg: '#d0021b', t: 'F', img: 'logos/flop.png' },
+  Trefa: { bg: '#e30613', fg: '#fff', t: 'Tr', img: 'logos/trefa.png' },
+  Rossmann: { bg: '#c3002f', fg: '#fff', t: 'Ro', img: 'logos/rossmann.png' },
+  dm: { bg: '#fff', fg: '#002878', t: 'dm', img: 'logos/dm.png' },
+  Teta: { bg: '#e6007e', fg: '#fff', t: 'Te', img: 'logos/teta.png' },
+  Pepco: { bg: '#0d2c6c', fg: '#fff', t: 'Pe', img: 'logos/pepco.png' },
   Action: { bg: '#003f88', fg: '#fff', t: 'Ac' },
-  JIP: { bg: '#ed1c24', fg: '#fff', t: 'J' },
-  Žabka: { bg: '#00843d', fg: '#fff', t: 'Ž' },
+  JIP: { bg: '#ed1c24', fg: '#fff', t: 'J', img: 'logos/jip.png' },
+  Žabka: { bg: '#00843d', fg: '#fff', t: 'Ž', img: 'logos/zabka.png' },
   Bala: { bg: '#e30613', fg: '#fff', t: 'B' },
-  CBA: { bg: '#ee1c25', fg: '#fff', t: 'CBA' },
+  CBA: { bg: '#ee1c25', fg: '#fff', t: 'CBA', img: 'logos/cba.png' },
+  'Flop Top': { bg: '#fff', fg: '#333', t: 'Fl', img: 'logos/flop-top.png' },
+  'ESO MARKET': { bg: '#fff', fg: '#333', t: 'ES', img: 'logos/eso-market.png' },
+  'Košík.cz': { bg: '#fff', fg: '#333', t: 'Ko', img: 'logos/kosik-cz.png' },
+  Vyplatíse: { bg: '#fff', fg: '#333', t: 'Vy', img: 'logos/vyplatise.png' },
 };
 const shopStyle = s => SHOPS[s] || { bg: '#666', fg: '#fff', t: String(s || '?').slice(0, 2) };
 
@@ -149,7 +153,11 @@ function bestShops(list) {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kc = v => v.toLocaleString('cs-CZ', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' Kč';
-const logo = (shop, cls = '') => { const st = shopStyle(shop); return `<span class="logo ${cls}" title="${esc(shop)}" style="background:${st.bg};color:${st.fg}">${esc(st.t)}</span>`; };
+const logo = (shop, cls = '') => {
+  const st = shopStyle(shop);
+  if (st.img) return `<span class="logo img ${cls}" title="${esc(shop)}"><img src="${st.img}" alt="${esc(shop)}"></span>`;
+  return `<span class="logo ${cls}" title="${esc(shop)}" style="background:${st.bg};color:${st.fg}">${esc(st.t)}</span>`;
+};
 const icon = cat => `<img class="ci" src="${ICON[cat] || ICON['Ostatní']}" alt="">`;
 const getList = id => S.lists.find(l => l.id === id);
 const today = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`; };
@@ -298,7 +306,8 @@ function itemRow(l, it) {
   const loading = !it.done && pending.has(norm(it.name));
   const shops = offers && offers.length ? `<button class="shops" onclick="showOffers('${l.id}','${it.id}')" aria-label="Akce">
       ${offers.slice(0, 3).map((o, i) => logo(o.shop, i === 0 ? 'best' : '')).join('')}</button>` : loading ? '<span class="muted spin">⟳</span>' : '';
-  const dealLine = offers && offers.length ? `<div class="deal-line">od ${kc(offers[0].price)} v ${esc(offers[0].shop)}${offers[0].discount ? ` (−${offers[0].discount} %)` : ''}</div>` : '';
+  const o0 = offers && offers[0];
+  const dealLine = o0 ? `<div class="deal-line">od ${kc(o0.price)}${o0.amount ? ` / ${esc(o0.amount)}` : ''} v ${esc(o0.shop)}${o0.discount ? ` (−${o0.discount} %)` : ''}</div>` : '';
   return `<div class="item-wrap" data-l="${l.id}" data-i="${it.id}"><div class="item-del" aria-hidden="true">🗑️</div><div class="item-ok" aria-hidden="true"></div><div class="item ${it.done ? 'done' : ''}">
     <button class="check" onclick="toggle('${l.id}','${it.id}')" aria-label="Koupeno"></button>
     <button class="body" onclick="editItem('${l.id}','${it.id}')">
@@ -401,9 +410,10 @@ function showOffers(lid, iid) {
   const offers = dealsFor(it.name) || [];
   openSheet(`<h3 class="h-ico"><span class="cat sm">${icon(it.category)}</span> ${esc(it.name)} – akce</h3>
     ${offers.map((o, i) => `<div class="offer">${logo(o.shop, 'lg' + (i === 0 ? ' best' : ''))}
-      <div class="t"><b>${esc(o.shop)}</b>${o.name && norm(o.name) !== norm(it.name) ? `<div class="muted">${esc(o.name)}</div>` : ''}${o.validTo ? `<div class="muted">platí do ${esc(o.validTo)}</div>` : ''}</div>
+      <div class="t"><b>${esc(o.shop)}</b>${o.name && norm(o.name) !== norm(it.name) ? `<div class="muted">${esc(o.name)}</div>` : ''}
+        ${o.amount ? `<div class="muted">${esc(o.amount)}${o.unitPrice ? ` · ${kc(o.unitPrice)}/${esc(o.unit)}` : ''}</div>` : ''}${o.validTo ? `<div class="muted">${/končí|dnes|zítra/i.test(o.validTo) ? esc(o.validTo) : 'platí do ' + esc(o.validTo)}</div>` : ''}</div>
       <span class="p">${kc(o.price)}</span>${o.discount ? `<span class="pct">−${o.discount}%</span>` : ''}</div>`).join('')}
-    <p class="muted">Zdroj: kupi.cz. Ceny se mohou lišit podle gramáže a varianty.</p>
+    <p class="muted">Zdroj: kupi.cz. Obchody jsou seřazené podle ceny za kg, litr nebo kus.</p>
     <div class="actions"><a class="btn grey" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.kupi.cz/hledej?f=${encodeURIComponent(it.name)}">Otevřít na kupi.cz</a></div>`);
 }
 
@@ -516,8 +526,9 @@ function migrateCategories() {
 
 // ---------- Mé obchody ----------
 const SHOP_GROUPS = [
-  ['Supermarkety a diskonty', ['Lidl', 'Kaufland', 'Albert', 'Billa', 'Penny', 'Tesco', 'Globus', 'Norma', 'COOP', 'Makro', 'Ratio', 'Terno', 'Tamda', 'Hruška', 'Flop', 'Trefa', 'JIP', 'Žabka', 'Bala', 'CBA']],
+  ['Supermarkety a diskonty', ['Lidl', 'Kaufland', 'Albert', 'Billa', 'Penny', 'Tesco', 'Globus', 'Norma', 'COOP', 'Makro', 'Ratio', 'Terno', 'Tamda', 'Hruška', 'Flop', 'Flop Top', 'Trefa', 'JIP', 'Žabka', 'Bala', 'CBA', 'ESO MARKET', 'Vyplatíse']],
   ['Drogerie', ['Rossmann', 'dm', 'Teta']],
+  ['Online', ['Košík.cz']],
   ['Ostatní', ['Pepco', 'Action']],
 ];
 const ALL_SHOPS = SHOP_GROUPS.flatMap(g => g[1]);
