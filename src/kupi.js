@@ -39,6 +39,38 @@ function stripTags(html) {
     .replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
 
+// 0) Přesný parser struktury kupi.cz (řádky .discount_row v blocích produktů)
+function fromKupiRows(html) {
+  const names = {};
+  const prodRe = /data-product-id="(\d+)"[\s\S]{0,3000}?<div class="product_name[^"]*">[\s\S]*?<strong>([\s\S]*?)<\/strong>/g;
+  let m;
+  while ((m = prodRe.exec(html))) if (!names[m[1]]) names[m[1]] = stripTags(m[2]);
+  const out = [];
+  const parts = html.split(/<div class="discount_row\b/).slice(1);
+  for (const part of parts) {
+    const row = part.slice(0, 12000);
+    const attr = k => (row.match(new RegExp(`data-${k}="([^"]*)"`)) || [])[1];
+    if (attr('sponzored') === 'true') continue;
+    const validity = row.match(/class="discounts_validity\s+([^"]*)"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/);
+    if (validity && !/valid_discount/.test(validity[1])) continue; // jen akce platné teď
+    const shopRaw = stripTags((row.match(/class="discounts_shop_name"[^>]*>([\s\S]*?)<\/span>\s*<\/a>/) || [])[1] || '')
+      || ((row.match(/<img[^>]+alt="([^"]+?) leták"/) || [])[1] || '');
+    const price = parsePrice(stripTags((row.match(/class="discount_price_value"[^>]*>([\s\S]*?)<\//) || [])[1] || '').replace(/Kč/, ''));
+    if (!shopRaw || !price) continue;
+    const pct = stripTags((row.match(/class="discount_percentage"[^>]*>([\s\S]*?)<\//) || [])[1] || '').match(/(\d+)/);
+    const amount = stripTags((row.match(/class="discount_amount"[^>]*>([\s\S]*?)<\//) || [])[1] || '').replace(/^\/\s*/, '');
+    const valid = validity ? stripTags(validity[2]).replace(/^do\s+/i, '') : null;
+    const leaflet = (row.match(/href="(\/letak\/[^"]+)"/) || [])[1];
+    const logo = (row.match(/<img[^>]+src="(https:\/\/img\.kupi\.cz\/[^"]*loga_shopy[^"]+)"/) || [])[1] || null;
+    out.push({
+      shop: normShop(shopRaw) || shopRaw.trim(), price, discount: pct ? +pct[1] : null,
+      name: names[attr('product')] || null, amount: amount || null, validTo: valid,
+      url: leaflet ? 'https://www.kupi.cz' + decodeEntities(leaflet) : null, logo,
+    });
+  }
+  return out;
+}
+
 // 1) JSON-LD (schema.org Product / Offer)
 function fromJsonLd(html) {
   const out = [];
@@ -117,7 +149,7 @@ function fromText(html) {
 }
 
 function parseKupi(html) {
-  for (const strategy of [fromJsonLd, fromClassBlocks, fromText]) {
+  for (const strategy of [fromKupiRows, fromJsonLd, fromClassBlocks, fromText]) {
     const res = strategy(html);
     if (res.length) return { strategy: strategy.name, offers: res };
   }

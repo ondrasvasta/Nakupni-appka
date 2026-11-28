@@ -28,3 +28,23 @@ test('obecný text – obchod před cenou', () => {
 test('bez nabídek', () => assert.equal(parseKupi('<p>Nic tu není</p>').offers.length, 0));
 
 test('demo data jsou deterministická', () => assert.deepEqual(demoDeals('chléb'), demoDeals('chléb')));
+
+test('skutečná struktura kupi.cz (discount_row)', () => {
+  const html = `<div class="product--wrap" data-product="37211" data-product-id="37211">
+    <div class="product_name wide"><h2><a><strong>Šunka Zvonařka nejvyšší jakosti LE&amp;CO</strong></a></h2></div></div>
+  <div class="discount_row log_discount only_discount " data-product="37211" data-shop="1" data-sponzored="false">
+    <div class="discounts_shop_image"><a href="/letaky/tesco"><img src="https://img.kupi.cz/kupi/thumbs/loga_shopy/tesco-logo_80.png" alt="Tesco leták"></a></div>
+    <span class="discounts_shop_name"><a href="/letaky/tesco"><span> Tesco </span></a></span>
+    <strong class="discount_price_value">25,90&nbsp;Kč</strong>
+    <div class="discount_amount">&nbsp;/&nbsp;100 g</div><div class="discount_percentage">&ndash;35&nbsp;%</div>
+    <div class="discounts_validity  valid_discount"><div class="flex"><div> do úterý 1.&nbsp;12. </div></div></div>
+    <a href="/letak/tesco-supermarket-letak-423?page=2&amp;map=1" class="btn">V letáku</a></div>
+  <div class="discount_row log_discount" data-product="37211" data-sponzored="true">
+    <span class="discounts_shop_name"><a><span>Billa</span></a></span><strong class="discount_price_value">5,00 Kč</strong></div>`;
+  const r = parseKupi(html);
+  assert.equal(r.strategy, 'fromKupiRows');
+  assert.equal(r.offers.length, 1); // sponzorovaná akce se ignoruje
+  const o = r.offers[0];
+  assert.deepEqual([o.shop, o.price, o.discount, o.amount, o.validTo, o.name], ['Tesco', 25.9, 35, '100 g', 'úterý 1. 12.', 'Šunka Zvonařka nejvyšší jakosti LE&CO']);
+  assert.equal(o.url, 'https://www.kupi.cz/letak/tesco-supermarket-letak-423?page=2&map=1');
+});
