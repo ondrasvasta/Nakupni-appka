@@ -1,0 +1,118 @@
+:root {
+  --bg: #1e1f22; --card: #2a2b2f; --card2: #34353a; --line: #3a3b40;
+  --text: #f2f2f4; --muted: #9a9ba3; --blue: #6fb3ff; --green: #7ed36b;
+  --green-text: #10240b; --red: #ff6b6b; --radius: 22px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 17px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+input { font: inherit; color: inherit; }
+#app { max-width: 640px; margin: 0 auto; min-height: 100dvh; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+/* Hlavička */
+.top { display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 16px 14px;
+  position: sticky; top: 0; background: var(--bg); z-index: 5; }
+.top h1 { font-size: 30px; margin: 0; font-weight: 800; letter-spacing: -.5px; flex: 1; }
+.top h2 { font-size: 24px; margin: 0; font-weight: 700; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; }
+.icon-btn:active { background: var(--card2); }
+.top.list { border-bottom: 4px solid var(--card); }
+
+/* Domů – karta se seznamy */
+.lists-card { background: var(--card); border-radius: 32px; margin: 4px 16px 24px; padding: 8px 20px 20px; }
+.list-row { display: flex; align-items: center; gap: 12px; padding: 22px 0; border-bottom: 1px solid var(--line); width: 100%; text-align: left; }
+.list-row:last-of-type { border-bottom: 0; }
+.list-row .name { flex: 1; font-size: 21px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-row .count { color: var(--muted); font-size: 19px; }
+.list-row .dots { width: 32px; height: 32px; color: var(--muted); font-size: 22px; display: grid; place-items: center; border-radius: 50%; }
+.list-row .sub { display: block; font-size: 14px; color: var(--muted); margin-top: 4px; font-weight: 400; }
+.empty { color: var(--muted); text-align: center; padding: 28px 8px; }
+.card-actions { display: flex; gap: 12px; margin-top: 8px; }
+.btn { flex: 1; border-radius: 40px; padding: 18px 14px; font-size: 19px; font-weight: 600; text-align: center; }
+.btn.grey { background: var(--card2); }
+.btn.green { background: var(--green); color: var(--green-text); }
+.btn.blue { background: var(--blue); color: #08203a; }
+.badge { background: #45464c; border-radius: 20px; padding: 1px 10px; font-size: 15px; margin-left: 6px; }
+
+.section-title { font-size: 22px; font-weight: 700; margin: 0 20px 12px; }
+.deal-summary { background: var(--card); border-radius: var(--radius); margin: 0 16px 16px; padding: 16px 18px; }
+.deal-summary .row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.deal-summary .row .t { flex: 1; }
+.deal-summary .muted, .muted { color: var(--muted); font-size: 14px; }
+
+/* Položky seznamu */
+.item { display: flex; align-items: center; gap: 16px; padding: 0 16px; min-height: 72px; border-bottom: 1px solid var(--line); }
+.check { width: 30px; height: 30px; border: 2.5px solid var(--blue); border-radius: 50%; flex: none; display: grid; place-items: center; }
+.item.done .check { background: var(--blue); }
+.item.done .check::after { content: ""; width: 8px; height: 14px; border: solid #1e1f22; border-width: 0 3px 3px 0; transform: translate(0,-2px) rotate(45deg); }
+.item .body { flex: 1; min-width: 0; padding: 14px 0; text-align: left; }
+.item .title { font-size: 19px; font-weight: 500; }
+.item .qty { color: var(--muted); font-size: 15px; margin-left: 6px; }
+.item .note { color: var(--muted); font-size: 14px; }
+.item.done .title { color: var(--muted); text-decoration: line-through; }
+.item .deal-line { font-size: 13px; color: var(--green); margin-top: 2px; }
+.shops { display: flex; flex: none; }
+.shops .logo { margin-left: -8px; box-shadow: 0 0 0 2px var(--bg); }
+.shops .logo:first-child { margin-left: 0; }
+.cat { width: 48px; height: 48px; border-radius: 50%; background: var(--card2); display: grid; place-items: center; font-size: 24px; flex: none; }
+.done-header { color: var(--muted); padding: 18px 16px 6px; font-size: 15px; display: flex; justify-content: space-between; }
+
+/* Logo obchodu v kolečku */
+.logo { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800;
+  letter-spacing: -.3px; flex: none; position: relative; text-transform: uppercase; }
+.logo.lg { width: 44px; height: 44px; font-size: 13px; }
+.logo.best::after { content: "★"; position: absolute; right: -5px; top: -7px; font-size: 12px; color: #ffd23f;
+  text-shadow: 0 0 2px #000; }
+
+/* Plovoucí tlačítko */
+.fab { position: fixed; right: max(20px, calc(50% - 300px)); bottom: calc(96px + env(safe-area-inset-bottom)); background: var(--blue); color: #08203a;
+  border-radius: 40px; padding: 18px 30px; font-size: 21px; font-weight: 600; box-shadow: 0 6px 20px #0008; z-index: 6; }
+
+/* Spodní navigace */
+.nav { position: fixed; left: 0; right: 0; bottom: 0; background: #232428; display: flex; justify-content: center;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); z-index: 7; border-top: 1px solid var(--line); }
+.nav button { flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); font-size: 14px; }
+.nav button .i { font-size: 24px; filter: grayscale(1); opacity: .7; }
+.nav button.on { color: var(--green); }
+.nav button.on .i { filter: none; opacity: 1; }
+
+/* Obrazovka přidávání */
+.add-top { display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 8px 10px; position: sticky; top: 0; background: var(--bg); z-index: 5; border-bottom: 1px solid var(--line); }
+.add-top input { flex: 1; background: var(--card); border: 0; border-radius: 14px; padding: 14px 16px; outline: none; font-size: 18px; }
+.sugg { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); width: 100%; text-align: left; }
+.sugg .t { flex: 1; font-size: 18px; }
+.sugg .c { color: var(--muted); font-size: 13px; display: block; }
+.sugg .plus { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--card2); color: var(--blue); font-size: 24px; flex: none; }
+.sugg.in .plus { background: var(--blue); color: #08203a; }
+.cat-chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px; scrollbar-width: none; }
+.chip { background: var(--card); border-radius: 20px; padding: 8px 14px; white-space: nowrap; font-size: 15px; }
+.chip.on { background: var(--blue); color: #08203a; }
+
+/* Spodní panel (sheet) */
+#sheet-backdrop { position: fixed; inset: 0; background: #0009; z-index: 20; }
+#sheet { position: fixed; left: 0; right: 0; bottom: 0; max-width: 640px; margin: 0 auto; background: var(--card); z-index: 21;
+  border-radius: 24px 24px 0 0; padding: 10px 20px calc(24px + env(safe-area-inset-bottom)); max-height: 85dvh; overflow-y: auto; }
+#sheet .grab { width: 40px; height: 5px; background: #555; border-radius: 3px; margin: 0 auto 14px; }
+#sheet h3 { margin: 0 0 14px; font-size: 21px; }
+#sheet .field { display: block; margin-bottom: 14px; }
+#sheet .field span { display: block; color: var(--muted); font-size: 14px; margin-bottom: 6px; }
+#sheet input[type=text] { width: 100%; background: var(--card2); border: 0; border-radius: 12px; padding: 14px; outline: none; }
+#sheet .menu button { display: block; width: 100%; text-align: left; padding: 16px 4px; border-bottom: 1px solid var(--line); font-size: 18px; }
+#sheet .menu button.danger { color: var(--red); }
+#sheet .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 16px; }
+#sheet .cat-grid button { background: var(--card2); border-radius: 14px; padding: 10px 4px; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#sheet .cat-grid button .e { font-size: 24px; }
+#sheet .cat-grid button.on { outline: 2px solid var(--blue); }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper button { width: 44px; height: 44px; border-radius: 50%; background: var(--card2); font-size: 22px; }
+.stepper input { width: 110px !important; text-align: center; }
+.offer { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.offer .t { flex: 1; min-width: 0; }
+.offer .p { font-weight: 700; font-size: 19px; }
+.offer .pct { background: var(--red); color: #fff; border-radius: 8px; padding: 1px 6px; font-size: 13px; font-weight: 700; margin-left: 6px; }
+.actions { display: flex; gap: 10px; margin-top: 18px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(170px + env(safe-area-inset-bottom)); background: #444; padding: 12px 18px; border-radius: 12px; z-index: 30; font-size: 15px; }
+.spin { display: inline-block; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

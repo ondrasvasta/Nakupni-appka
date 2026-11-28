@@ -1,0 +1,13 @@
+{
+  "name": "nakupni-appka",
+  "version": "1.0.0",
+  "description": "Nákupní seznam s porovnáním slevových akcí (kupi.cz)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "demo": "DEALS_MODE=demo node server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

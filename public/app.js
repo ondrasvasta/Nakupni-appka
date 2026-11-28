@@ -1,0 +1,430 @@
+'use strict';
+/* Nákupní seznam – PWA. Data se ukládají v prohlížeči (localStorage). */
+
+// ---------- Obchody: barvy a zkratky pro logo v kolečku ----------
+const SHOPS = {
+  Lidl: { bg: '#0050aa', fg: '#ffe500', t: 'Lidl' },
+  Kaufland: { bg: '#e10915', fg: '#fff', t: 'K' },
+  Albert: { bg: '#1e9e3e', fg: '#fff', t: 'A' },
+  Billa: { bg: '#ffe500', fg: '#e30613', t: 'Billa' },
+  Penny: { bg: '#cd1414', fg: '#fff', t: 'P' },
+  Tesco: { bg: '#00539f', fg: '#fff', t: 'T' },
+  Globus: { bg: '#00843d', fg: '#ffd200', t: 'G' },
+  Norma: { bg: '#e2001a', fg: '#fff', t: 'N' },
+  COOP: { bg: '#f39200', fg: '#fff', t: 'CO' },
+  Makro: { bg: '#003d7c', fg: '#ffcc00', t: 'M' },
+  Ratio: { bg: '#e4002b', fg: '#fff', t: 'R' },
+  Terno: { bg: '#d6001c', fg: '#fff', t: 'Te' },
+  Tamda: { bg: '#0081c6', fg: '#fff', t: 'Ta' },
+  Hruška: { bg: '#8dc63f', fg: '#fff', t: 'H' },
+  Flop: { bg: '#ffd400', fg: '#d0021b', t: 'F' },
+  Trefa: { bg: '#e30613', fg: '#fff', t: 'Tr' },
+  Rossmann: { bg: '#c3002f', fg: '#fff', t: 'Ro' },
+  dm: { bg: '#fff', fg: '#002878', t: 'dm' },
+  Teta: { bg: '#e6007e', fg: '#fff', t: 'Te' },
+  Pepco: { bg: '#0d2c6c', fg: '#fff', t: 'Pe' },
+  Action: { bg: '#003f88', fg: '#fff', t: 'Ac' },
+  JIP: { bg: '#ed1c24', fg: '#fff', t: 'J' },
+  Žabka: { bg: '#00843d', fg: '#fff', t: 'Ž' },
+  Bala: { bg: '#e30613', fg: '#fff', t: 'B' },
+  CBA: { bg: '#ee1c25', fg: '#fff', t: 'CBA' },
+};
+const shopStyle = s => SHOPS[s] || { bg: '#666', fg: '#fff', t: String(s || '?').slice(0, 2) };
+
+// ---------- Úložiště ----------
+const KEY = 'nakupni-appka-v1';
+const S = load();
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.lists)) return { learned: {}, usage: {}, ...d };
+  } catch {}
+  return { lists: [], learned: {}, usage: {} };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+// ---------- Databáze produktů ----------
+let DB = { categories: [], products: [] };
+const ICON = {};
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+
+function allProducts() {
+  const map = new Map();
+  for (const p of DB.products) map.set(norm(p.name), { ...p });
+  for (const [k, v] of Object.entries(S.learned)) map.set(norm(k), { name: v.name || k, category: v.category, learned: true });
+  return [...map.values()];
+}
+
+// Odhad kategorie pro položku, která v databázi není (např. „kuřecí řízek“ → maso).
+function guessCategory(name) {
+  const n = norm(name);
+  const prods = allProducts();
+  const exact = prods.find(p => norm(p.name) === n);
+  if (exact) return exact.category;
+  let best = null;
+  for (const p of prods) {
+    const pn = norm(p.name);
+    if (pn.length >= 3 && new RegExp(`(^|\\s)${pn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(n) && (!best || pn.length > norm(best.name).length)) best = p;
+  }
+  if (best) return best.category;
+  const words = n.split(/\s+/).filter(w => w.length >= 4);
+  for (const w of words) {
+    const stem = w.slice(0, Math.max(4, w.length - 2));
+    const p = prods.find(p => norm(p.name).split(/\s+/).some(x => x.startsWith(stem)));
+    if (p) return p.category;
+  }
+  return 'Ostatní';
+}
+
+function learn(name, category) {
+  const k = norm(name);
+  const inDb = DB.products.find(p => norm(p.name) === k);
+  if (!inDb || inDb.category !== category) S.learned[k] = { name, category };
+  S.usage[k] = (S.usage[k] || 0) + 1;
+}
+
+// ---------- Akce (slevy) ----------
+const DEALS_TTL = 6 * 3600 * 1000;
+const dealsCache = (() => { try { return JSON.parse(localStorage.getItem(KEY + '-deals')) || {}; } catch { return {}; } })();
+const pending = new Set();
+const failed = {}; // při chybě to minutu nezkoušet znovu
+let dealsError = null;
+
+function dealsFor(name) {
+  const c = dealsCache[norm(name)];
+  return c && Date.now() - c.t < DEALS_TTL ? c.v : null;
+}
+
+async function loadDeals(names, force) {
+  const need = [...new Set(names.map(norm))].filter(n => (force || (!dealsFor(n) && !(Date.now() - (failed[n] || 0) < 60000))) && !pending.has(n));
+  if (!need.length) return;
+  need.forEach(n => pending.add(n));
+  render();
+  try {
+    const qs = need.map(n => 'q=' + encodeURIComponent(n)).join('&');
+    const r = await fetch('api/deals?' + qs);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    dealsError = null;
+    for (const [q, v] of Object.entries(data.results)) {
+      if (v.error) { dealsError = 'Akce teď nejdou načíst (' + v.error + ')'; failed[norm(q)] = Date.now(); continue; }
+      dealsCache[norm(q)] = { t: Date.now(), v: v.offers || [] };
+    }
+    try { localStorage.setItem(KEY + '-deals', JSON.stringify(dealsCache)); } catch {}
+  } catch (e) {
+    dealsError = 'Akce teď nejdou načíst (' + e.message + ')';
+    need.forEach(n => failed[n] = Date.now());
+  } finally {
+    need.forEach(n => pending.delete(n));
+    render();
+  }
+}
+
+// Který obchod je pro seznam nejvýhodnější: nejvíc položek s nejnižší cenou, pak úspora.
+function bestShops(list) {
+  const score = {};
+  for (const it of list.items.filter(i => !i.done)) {
+    const offers = dealsFor(it.name);
+    if (!offers || !offers.length) continue;
+    offers.forEach((o, idx) => {
+      const s = score[o.shop] ||= { shop: o.shop, best: 0, any: 0, total: 0, items: [] };
+      s.any++; s.total += o.price * (it.qty || 1); s.items.push(it.name);
+      if (idx === 0) s.best++;
+    });
+  }
+  return Object.values(score).sort((a, b) => b.best - a.best || b.any - a.any || a.total - b.total);
+}
+
+// ---------- Pomocné ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const kc = v => v.toLocaleString('cs-CZ', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' Kč';
+const logo = (shop, cls = '') => { const st = shopStyle(shop); return `<span class="logo ${cls}" title="${esc(shop)}" style="background:${st.bg};color:${st.fg}">${esc(st.t)}</span>`; };
+const icon = cat => ICON[cat] || '🛒';
+const getList = id => S.lists.find(l => l.id === id);
+const today = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`; };
+
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach(x => x.remove());
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+
+function openSheet(html, onMount) {
+  $('#sheet').innerHTML = '<div class="grab"></div>' + html;
+  $('#sheet').hidden = $('#sheet-backdrop').hidden = false;
+  onMount && onMount($('#sheet'));
+}
+function closeSheet() { $('#sheet').hidden = $('#sheet-backdrop').hidden = true; $('#sheet').innerHTML = ''; }
+document.addEventListener('click', e => { if (e.target.id === 'sheet-backdrop') closeSheet(); });
+
+// ---------- Routing ----------
+const route = () => (location.hash.slice(1) || '/').split('/').filter(Boolean);
+window.addEventListener('hashchange', () => { addQuery = ''; addCat = null; render(); window.scrollTo(0, 0); });
+const go = h => { location.hash = h; };
+
+function nav(active) {
+  const b = (id, i, t, h) => `<button class="${active === id ? 'on' : ''}" onclick="go('${h}')"><span class="i">${i}</span>${t}</button>`;
+  return `<nav class="nav">${b('home', '🏠', 'Domů', '/')}${b('lists', '📋', 'Seznamy', '/seznamy')}${b('deals', '🏷️', 'Akce', '/akce')}</nav>`;
+}
+
+function render() {
+  const r = route();
+  const app = $('#app');
+  if (r[0] === 'seznam' && getList(r[1])) app.innerHTML = r[2] === 'pridat' ? viewAdd(getList(r[1])) : viewList(getList(r[1]));
+  else if (r[0] === 'seznamy') app.innerHTML = viewAllLists();
+  else if (r[0] === 'akce') app.innerHTML = viewDeals();
+  else app.innerHTML = viewHome();
+  const inp = $('#add-input');
+  if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+}
+
+// ---------- Domů ----------
+function listRow(l) {
+  const done = l.items.filter(i => i.done).length;
+  return `<div class="list-row">
+    <button style="flex:1;text-align:left;min-width:0" onclick="go('/seznam/${l.id}')">
+      <span class="name" style="display:block">${esc(l.name)}</span>
+    </button>
+    <span class="count">${done}/${l.items.length}</span>
+    <button class="dots" onclick="listMenu('${l.id}')" aria-label="Možnosti">⋮</button>
+  </div>`;
+}
+
+function viewHome() {
+  const recent = [...S.lists].sort((a, b) => b.updated - a.updated).slice(0, 3);
+  // přehled akcí ze všech rozpracovaných seznamů
+  const active = S.lists.filter(l => l.items.some(i => !i.done));
+  const merged = { items: active.flatMap(l => l.items) };
+  const best = bestShops(merged).slice(0, 3);
+  return `<header class="top"><h1>Nákupní seznam</h1></header>
+  <section class="lists-card">
+    ${recent.length ? recent.map(listRow).join('') : '<div class="empty">Zatím nemáš žádný seznam.<br>Vytvoř první tlačítkem níže.</div>'}
+    <div class="card-actions">
+      <button class="btn grey" onclick="go('/seznamy')">Všechny seznamy <span class="badge">${S.lists.length}</span></button>
+      <button class="btn green" onclick="newList()">＋ Nový seznam</button>
+    </div>
+  </section>
+  ${best.length ? `<h3 class="section-title">Kde se ti vyplatí nakoupit</h3>
+  <section class="deal-summary">
+    ${best.map(s => `<div class="row">${logo(s.shop, 'lg')}<div class="t"><b>${esc(s.shop)}</b><div class="muted">${s.any}× v akci${s.best ? `, ${s.best}× nejlevněji` : ''} · ${esc(s.items.slice(0, 4).join(', '))}${s.items.length > 4 ? '…' : ''}</div></div></div>`).join('')}
+  </section>` : ''}
+  ${nav('home')}`;
+}
+
+function viewAllLists() {
+  const all = [...S.lists].sort((a, b) => b.updated - a.updated);
+  return `<header class="top"><h1>Seznamy</h1></header>
+  <section class="lists-card">
+    ${all.length ? all.map(listRow).join('') : '<div class="empty">Žádné seznamy.</div>'}
+    <div class="card-actions"><button class="btn green" onclick="newList()">＋ Nový seznam</button></div>
+  </section>${nav('lists')}`;
+}
+
+function newList() {
+  openSheet(`<h3>Nový seznam</h3>
+    <form id="nl"><label class="field"><span>Název</span><input type="text" name="n" value="Nový seznam - ${today()}" maxlength="60"></label>
+    <div class="actions"><button type="button" class="btn grey" onclick="closeSheet()">Zrušit</button><button class="btn green">Vytvořit</button></div></form>`,
+  el => {
+    const inp = el.querySelector('input'); inp.focus(); inp.select();
+    el.querySelector('form').onsubmit = e => {
+      e.preventDefault();
+      const l = { id: uid(), name: inp.value.trim() || `Nový seznam - ${today()}`, items: [], created: Date.now(), updated: Date.now() };
+      S.lists.push(l); save(); closeSheet(); go('/seznam/' + l.id);
+    };
+  });
+}
+
+function listMenu(id) {
+  const l = getList(id);
+  openSheet(`<h3>${esc(l.name)}</h3><div class="menu">
+    <button onclick="renameList('${id}')">✏️ Přejmenovat</button>
+    <button onclick="dupList('${id}')">📄 Duplikovat</button>
+    <button onclick="shareList('${id}')">📤 Sdílet jako text</button>
+    <button onclick="uncheckAll('${id}')">↩️ Odškrtnout vše</button>
+    <button onclick="clearDone('${id}')">🧹 Smazat koupené</button>
+    <button class="danger" onclick="delList('${id}')">🗑️ Smazat seznam</button></div>`);
+}
+function renameList(id) {
+  const l = getList(id);
+  openSheet(`<h3>Přejmenovat</h3><form><label class="field"><input type="text" value="${esc(l.name)}" maxlength="60"></label>
+    <div class="actions"><button type="button" class="btn grey" onclick="closeSheet()">Zrušit</button><button class="btn green">Uložit</button></div></form>`,
+  el => { const i = el.querySelector('input'); i.focus(); i.select();
+    el.querySelector('form').onsubmit = e => { e.preventDefault(); l.name = i.value.trim() || l.name; l.updated = Date.now(); save(); closeSheet(); render(); }; });
+}
+function dupList(id) {
+  const l = getList(id);
+  const c = { ...l, id: uid(), name: l.name + ' (kopie)', items: l.items.map(i => ({ ...i, id: uid(), done: false })), created: Date.now(), updated: Date.now() };
+  S.lists.push(c); save(); closeSheet(); render(); toast('Seznam zduplikován');
+}
+function delList(id) {
+  if (!confirm('Opravdu smazat seznam?')) return;
+  S.lists = S.lists.filter(l => l.id !== id); save(); closeSheet();
+  if (route()[0] === 'seznam') go('/'); else render();
+}
+function uncheckAll(id) { getList(id).items.forEach(i => i.done = false); touch(id); closeSheet(); }
+function clearDone(id) { const l = getList(id); l.items = l.items.filter(i => !i.done); touch(id); closeSheet(); }
+async function shareList(id) {
+  const l = getList(id);
+  const text = l.name + '\n' + l.items.filter(i => !i.done).map(i => `• ${i.name}${i.qty > 1 ? ' ×' + i.qty : ''}`).join('\n');
+  closeSheet();
+  if (navigator.share) { try { await navigator.share({ title: l.name, text }); } catch {} }
+  else { try { await navigator.clipboard.writeText(text); toast('Zkopírováno do schránky'); } catch { alert(text); } }
+}
+function touch(id) { getList(id).updated = Date.now(); save(); render(); }
+
+// ---------- Detail seznamu ----------
+function itemRow(l, it) {
+  const offers = !it.done && dealsFor(it.name);
+  const loading = !it.done && pending.has(norm(it.name));
+  const shops = offers && offers.length ? `<button class="shops" onclick="showOffers('${l.id}','${it.id}')" aria-label="Akce">
+      ${offers.slice(0, 3).map((o, i) => logo(o.shop, i === 0 ? 'best' : '')).join('')}</button>` : loading ? '<span class="muted spin">⟳</span>' : '';
+  const dealLine = offers && offers.length ? `<div class="deal-line">od ${kc(offers[0].price)} v ${esc(offers[0].shop)}${offers[0].discount ? ` (−${offers[0].discount} %)` : ''}</div>` : '';
+  return `<div class="item ${it.done ? 'done' : ''}">
+    <button class="check" onclick="toggle('${l.id}','${it.id}')" aria-label="Koupeno"></button>
+    <button class="body" onclick="editItem('${l.id}','${it.id}')">
+      <span class="title">${esc(it.name)}</span>${it.qty > 1 || it.unit ? `<span class="qty">${esc(it.qty)}${it.unit ? ' ' + esc(it.unit) : '×'}</span>` : ''}
+      ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}${dealLine}
+    </button>
+    ${shops}
+    <span class="cat" title="${esc(it.category)}">${icon(it.category)}</span>
+  </div>`;
+}
+
+function viewList(l) {
+  const todo = l.items.filter(i => !i.done);
+  const done = l.items.filter(i => i.done);
+  // seřadit podle kategorií jako v obchodě
+  const order = DB.categories.map(c => c.name);
+  todo.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
+  const best = bestShops(l)[0];
+  setTimeout(() => loadDeals(todo.map(i => i.name)), 0);
+  return `<header class="top list">
+    <button class="icon-btn" onclick="go('/')" aria-label="Zpět">←</button>
+    <h2>${esc(l.name)}</h2>
+    <button class="icon-btn" onclick="loadDeals(getList('${l.id}').items.filter(i=>!i.done).map(i=>i.name), true)" title="Obnovit akce">🏷️</button>
+    <button class="icon-btn" onclick="listMenu('${l.id}')" aria-label="Možnosti">⋮</button>
+  </header>
+  ${best && best.best ? `<button class="deal-summary" style="display:block;width:calc(100% - 32px);text-align:left;margin-top:12px" onclick="go('/akce')"><div class="row">${logo(best.shop, 'lg')}<div class="t">Nejvýhodnější je <b>${esc(best.shop)}</b><div class="muted">${best.best} z ${todo.length} položek tu máš nejlevněji v akci</div></div><span>›</span></div></button>` : ''}
+  ${dealsError ? `<div class="muted" style="padding:10px 16px">⚠️ ${esc(dealsError)}</div>` : ''}
+  ${!l.items.length ? '<div class="empty" style="padding-top:60px">Seznam je prázdný.<br>Přidej položky tlačítkem „Přidat“.</div>' : ''}
+  ${todo.map(i => itemRow(l, i)).join('')}
+  ${done.length ? `<div class="done-header"><span>Koupeno (${done.length})</span><button onclick="clearDone('${l.id}')">Smazat</button></div>${done.map(i => itemRow(l, i)).join('')}` : ''}
+  <button class="fab" onclick="go('/seznam/${l.id}/pridat')">＋ Přidat</button>
+  ${nav('lists')}`;
+}
+
+function toggle(lid, iid) { const it = getList(lid).items.find(i => i.id === iid); it.done = !it.done; touch(lid); }
+
+function showOffers(lid, iid) {
+  const it = getList(lid).items.find(i => i.id === iid);
+  const offers = dealsFor(it.name) || [];
+  openSheet(`<h3>${icon(it.category)} ${esc(it.name)} – akce</h3>
+    ${offers.map((o, i) => `<div class="offer">${logo(o.shop, 'lg' + (i === 0 ? ' best' : ''))}
+      <div class="t"><b>${esc(o.shop)}</b>${o.name && norm(o.name) !== norm(it.name) ? `<div class="muted">${esc(o.name)}</div>` : ''}${o.validTo ? `<div class="muted">platí do ${esc(o.validTo)}</div>` : ''}</div>
+      <span class="p">${kc(o.price)}</span>${o.discount ? `<span class="pct">−${o.discount}%</span>` : ''}</div>`).join('')}
+    <p class="muted">Zdroj: kupi.cz. Ceny se mohou lišit podle gramáže a varianty.</p>
+    <div class="actions"><a class="btn grey" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.kupi.cz/hledej?f=${encodeURIComponent(it.name)}">Otevřít na kupi.cz</a></div>`);
+}
+
+function editItem(lid, iid) {
+  const l = getList(lid), it = l.items.find(i => i.id === iid);
+  let cat = it.category;
+  openSheet(`<form>
+    <label class="field"><span>Název</span><input type="text" name="name" value="${esc(it.name)}"></label>
+    <div class="field"><span>Množství</span><div class="stepper">
+      <button type="button" data-d="-1">−</button><input type="text" name="qty" inputmode="decimal" value="${esc(it.qty || 1)}"><button type="button" data-d="1">＋</button>
+      <input type="text" name="unit" placeholder="ks, kg, l…" value="${esc(it.unit || '')}" style="width:110px"></div></div>
+    <label class="field"><span>Poznámka</span><input type="text" name="note" value="${esc(it.note || '')}" placeholder="např. značka, gramáž"></label>
+    <div class="field"><span>Kategorie (zapamatuji si ji)</span></div>
+    <div class="cat-grid">${DB.categories.map(c => `<button type="button" data-cat="${esc(c.name)}" class="${c.name === cat ? 'on' : ''}"><span class="e">${c.icon}</span>${esc(c.name)}</button>`).join('')}</div>
+    <div class="actions"><button type="button" class="btn grey" id="del">🗑️ Smazat</button><button class="btn blue">Uložit</button></div>
+  </form>`, el => {
+    const f = el.querySelector('form');
+    el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const q = f.qty; q.value = Math.max(1, (parseFloat(String(q.value).replace(',', '.')) || 1) + +b.dataset.d); });
+    el.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { cat = b.dataset.cat; el.querySelectorAll('[data-cat]').forEach(x => x.classList.toggle('on', x === b)); });
+    el.querySelector('#del').onclick = () => { l.items = l.items.filter(i => i.id !== iid); closeSheet(); touch(lid); };
+    f.onsubmit = e => {
+      e.preventDefault();
+      const name = f.name.value.trim() || it.name;
+      Object.assign(it, { name, qty: parseFloat(String(f.qty.value).replace(',', '.')) || 1, unit: f.unit.value.trim(), note: f.note.value.trim(), category: cat });
+      learn(name, cat); S.usage[norm(name)]--; closeSheet(); touch(lid);
+    };
+  });
+}
+
+// ---------- Přidávání položek ----------
+let addQuery = '', addCat = null;
+function viewAdd(l) {
+  const q = norm(addQuery);
+  const inList = new Map(l.items.filter(i => !i.done).map(i => [norm(i.name), i]));
+  let prods = allProducts();
+  if (q) {
+    const wordStart = p => (' ' + norm(p.name)).includes(' ' + q);
+    const ws = prods.filter(wordStart);
+    prods = (ws.length ? ws : prods.filter(p => norm(p.name).includes(q)))
+      .sort((a, b) => (norm(b.name).startsWith(q) - norm(a.name).startsWith(q)) || ((S.usage[norm(b.name)] || 0) - (S.usage[norm(a.name)] || 0)) || a.name.length - b.name.length);
+  } else if (addCat) {
+    prods = prods.filter(p => p.category === addCat).sort((a, b) => a.name.localeCompare(b.name, 'cs'));
+  } else {
+    // nejčastěji kupované
+    prods = prods.filter(p => S.usage[norm(p.name)]).sort((a, b) => S.usage[norm(b.name)] - S.usage[norm(a.name)]).slice(0, 40);
+  }
+  const exact = q && prods.some(p => norm(p.name) === q);
+  const sugg = p => { const i = inList.get(norm(p.name)); return `<button class="sugg ${i ? 'in' : ''}" onclick="addItem('${l.id}', this.dataset.n, this.dataset.c)" data-n="${esc(p.name)}" data-c="${esc(p.category)}">
+      <span class="cat">${icon(p.category)}</span><span class="t">${esc(p.name)}${i && i.qty > 1 ? ` <span class="muted">×${i.qty}</span>` : ''}<span class="c">${esc(p.category)}${p.learned ? ' · zapamatováno' : ''}</span></span><span class="plus">${i ? '✓' : '＋'}</span></button>`; };
+  const guessed = q && !exact ? guessCategory(addQuery) : null;
+  return `<div class="add-top">
+    <button class="icon-btn" onclick="go('/seznam/${l.id}')" aria-label="Hotovo">←</button>
+    <input id="add-input" placeholder="Co potřebuješ koupit?" value="${esc(addQuery)}" autocomplete="off" enterkeyhint="done"
+      oninput="addQuery=this.value; render()" onkeydown="if(event.key==='Enter'&&this.value.trim()){addItem('${l.id}', this.value.trim()); addQuery=''; render();}">
+  </div>
+  ${!q ? `<div class="cat-chips"><button class="chip ${!addCat ? 'on' : ''}" onclick="addCat=null;render()">⭐ Časté</button>${DB.categories.map(c => `<button class="chip ${addCat === c.name ? 'on' : ''}" onclick="addCat=this.dataset.c;render()" data-c="${esc(c.name)}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>` : ''}
+  ${guessed ? sugg({ name: addQuery.trim(), category: guessed }).replace('class="c">', 'class="c">Nová položka · ') : ''}
+  ${prods.slice(0, 80).map(sugg).join('')}
+  ${!q && !addCat && !prods.length ? '<div class="empty">Začni psát nebo vyber kategorii.<br>Položky, které přidáváš, si zapamatuji.</div>' : ''}
+  <div style="padding:20px 16px"><button class="btn blue" style="width:100%" onclick="go('/seznam/${l.id}')">Hotovo</button></div>`;
+}
+
+function addItem(lid, name, category) {
+  name = name.trim();
+  if (!name) return;
+  const l = getList(lid);
+  const ex = l.items.find(i => !i.done && norm(i.name) === norm(name));
+  if (ex) ex.qty = (ex.qty || 1) + 1;
+  else {
+    const cat = category || guessCategory(name);
+    l.items.unshift({ id: uid(), name, category: cat, qty: 1, done: false });
+    learn(name, cat);
+  }
+  addQuery = '';
+  touch(lid);
+  toast(ex ? `${name}: ${ex.qty}×` : `Přidáno: ${name}`);
+}
+
+// ---------- Přehled akcí ----------
+function viewDeals() {
+  const active = S.lists.filter(l => l.items.some(i => !i.done));
+  const items = active.flatMap(l => l.items.filter(i => !i.done).map(i => ({ ...i, list: l })));
+  setTimeout(() => loadDeals(items.map(i => i.name)), 0);
+  const ranking = bestShops({ items });
+  const withDeals = items.filter(i => (dealsFor(i.name) || []).length);
+  return `<header class="top"><h1>Akce</h1><button class="icon-btn" onclick="loadDeals(${esc(JSON.stringify(items.map(i => i.name)))}, true)" title="Obnovit">⟳</button></header>
+  ${dealsError ? `<div class="muted" style="padding:0 20px 12px">⚠️ ${esc(dealsError)}</div>` : ''}
+  ${!items.length ? '<div class="empty">Přidej položky do seznamu a já najdu, kde jsou ve slevě.</div>' : ''}
+  ${ranking.length ? `<h3 class="section-title">Pořadí obchodů</h3><section class="deal-summary">${ranking.map((s, i) => `<div class="row">${logo(s.shop, 'lg' + (i === 0 ? ' best' : ''))}<div class="t"><b>${esc(s.shop)}</b><div class="muted">${s.best}× nejlevněji · ${s.any}× v akci</div></div></div>`).join('')}</section>` : ''}
+  ${withDeals.length ? `<h3 class="section-title">Položky v akci</h3><section class="deal-summary">${withDeals.map(i => { const o = dealsFor(i.name)[0]; return `<button class="row" style="width:100%;text-align:left" onclick="showOffers('${i.list.id}','${i.id}')"><span class="cat">${icon(i.category)}</span><div class="t">${esc(i.name)}<div class="muted">${esc(i.list.name)}</div></div><b>${kc(o.price)}</b>${logo(o.shop, 'best')}</button>`; }).join('')}</section>` : ''}
+  ${items.length && pending.size ? '<div class="empty"><span class="spin">⟳</span> Hledám akce…</div>' : ''}
+  ${nav('deals')}`;
+}
+
+// ---------- Start ----------
+fetch('products.json').then(r => r.json()).then(d => {
+  DB = d;
+  d.categories.forEach(c => ICON[c.name] = c.icon);
+  render();
+});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
