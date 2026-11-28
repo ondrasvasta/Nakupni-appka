@@ -85,7 +85,13 @@ function learn(name, category) {
 }
 
 // ---------- Akce (slevy) ----------
-const DEALS_TTL = 6 * 3600 * 1000;
+// Ceny se aktualizují každé ráno v 6:00, do té doby platí uložené.
+const REFRESH_HOUR = 6;
+function lastRefresh() {
+  const d = new Date(); d.setHours(REFRESH_HOUR, 0, 0, 0);
+  if (d > Date.now()) d.setDate(d.getDate() - 1);
+  return d.getTime();
+}
 const dealsCache = (() => { try { return JSON.parse(localStorage.getItem(KEY + '-deals')) || {}; } catch { return {}; } })();
 const pending = new Set();
 const failed = {}; // při chybě to minutu nezkoušet znovu
@@ -93,7 +99,7 @@ let dealsError = null;
 
 function dealsFor(name) {
   const c = dealsCache[norm(name)];
-  return c && Date.now() - c.t < DEALS_TTL ? c.v : null;
+  return c && c.t >= lastRefresh() ? c.v : null;
 }
 
 async function loadDeals(names, force) {
@@ -145,12 +151,18 @@ const icon = cat => ICON[cat] || '🛒';
 const getList = id => S.lists.find(l => l.id === id);
 const today = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`; };
 
-function toast(msg) {
+function toast(msg, action, fn) {
   document.querySelectorAll('.toast').forEach(x => x.remove());
   const t = document.createElement('div');
   t.className = 'toast'; t.textContent = msg;
+  if (action) {
+    const b = document.createElement('button');
+    b.className = 'toast-btn'; b.textContent = action;
+    b.onclick = () => { t.remove(); fn(); };
+    t.appendChild(b);
+  }
   document.body.appendChild(t);
-  setTimeout(() => t.remove(), 2200);
+  setTimeout(() => t.remove(), action ? 4500 : 2200);
 }
 
 function openSheet(html, onMount) {
@@ -283,7 +295,7 @@ function itemRow(l, it) {
   const shops = offers && offers.length ? `<button class="shops" onclick="showOffers('${l.id}','${it.id}')" aria-label="Akce">
       ${offers.slice(0, 3).map((o, i) => logo(o.shop, i === 0 ? 'best' : '')).join('')}</button>` : loading ? '<span class="muted spin">⟳</span>' : '';
   const dealLine = offers && offers.length ? `<div class="deal-line">od ${kc(offers[0].price)} v ${esc(offers[0].shop)}${offers[0].discount ? ` (−${offers[0].discount} %)` : ''}</div>` : '';
-  return `<div class="item ${it.done ? 'done' : ''}">
+  return `<div class="item-wrap" data-l="${l.id}" data-i="${it.id}"><div class="item-del" aria-hidden="true">🗑️</div><div class="item ${it.done ? 'done' : ''}">
     <button class="check" onclick="toggle('${l.id}','${it.id}')" aria-label="Koupeno"></button>
     <button class="body" onclick="editItem('${l.id}','${it.id}')">
       <span class="title">${esc(it.name)}</span>${it.qty > 1 || it.unit ? `<span class="qty">${esc(it.qty)}${it.unit ? ' ' + esc(it.unit) : '×'}</span>` : ''}
@@ -291,8 +303,58 @@ function itemRow(l, it) {
     </button>
     ${shops}
     <span class="cat" title="${esc(it.category)}">${icon(it.category)}</span>
-  </div>`;
+  </div></div>`;
 }
+
+// Smazání položky (s možností vrátit zpět)
+function removeItem(lid, iid) {
+  const l = getList(lid), idx = l.items.findIndex(i => i.id === iid);
+  if (idx < 0) return;
+  const [it] = l.items.splice(idx, 1);
+  touch(lid);
+  toast(`Smazáno: ${it.name}`, 'Vrátit', () => { l.items.splice(Math.min(idx, l.items.length), 0, it); touch(lid); });
+}
+
+// Swipe doleva = smazat položku
+let swipe = null, swallowClick = false;
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.item-wrap > .item');
+  if (!el || e.button > 0) return;
+  swipe = { el, wrap: el.parentNode, x: e.clientX, y: e.clientY, dx: 0, active: false, id: e.pointerId };
+});
+document.addEventListener('pointermove', e => {
+  if (!swipe || e.pointerId !== swipe.id) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  if (!swipe.active) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
+    if (dx < -10 && Math.abs(dx) > Math.abs(dy)) {
+      swipe.active = true; swipe.el.style.transition = 'none'; swipe.wrap.classList.add('swiping');
+      try { swipe.el.setPointerCapture(e.pointerId); } catch {}
+    } else return;
+  }
+  swipe.dx = Math.min(0, dx);
+  swipe.el.style.transform = `translateX(${swipe.dx}px)`;
+});
+function endSwipe(cancel) {
+  if (!swipe) return;
+  const { el, wrap, dx, active } = swipe;
+  swipe = null;
+  if (!active) return;
+  swallowClick = true; setTimeout(() => swallowClick = false, 50);
+  el.style.transition = 'transform .2s ease';
+  if (!cancel && dx < -Math.min(120, wrap.offsetWidth * 0.3)) {
+    el.style.transform = 'translateX(-100%)';
+    wrap.style.transition = 'height .2s ease .15s'; wrap.style.height = wrap.offsetHeight + 'px';
+    requestAnimationFrame(() => wrap.style.height = '0px');
+    setTimeout(() => removeItem(wrap.dataset.l, wrap.dataset.i), 360);
+  } else {
+    el.style.transform = '';
+    setTimeout(() => wrap.classList.remove('swiping'), 200);
+  }
+}
+document.addEventListener('pointerup', () => endSwipe(false));
+document.addEventListener('pointercancel', () => endSwipe(true));
+document.addEventListener('click', e => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 function viewList(l) {
   const todo = l.items.filter(i => !i.done);
@@ -346,7 +408,7 @@ function editItem(lid, iid) {
     const f = el.querySelector('form');
     el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const q = f.qty; q.value = Math.max(1, (parseFloat(String(q.value).replace(',', '.')) || 1) + +b.dataset.d); });
     el.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { cat = b.dataset.cat; el.querySelectorAll('[data-cat]').forEach(x => x.classList.toggle('on', x === b)); });
-    el.querySelector('#del').onclick = () => { l.items = l.items.filter(i => i.id !== iid); closeSheet(); touch(lid); };
+    el.querySelector('#del').onclick = () => { closeSheet(); removeItem(lid, iid); };
     f.onsubmit = e => {
       e.preventDefault();
       const name = f.name.value.trim() || it.name;

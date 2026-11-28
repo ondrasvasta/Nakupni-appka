@@ -25,3 +25,11 @@ Prohlížeč se nemůže dotazovat kupi.cz napřímo (CORS), proto `server.js` d
 Výsledky se cachují 6 hodin na serveru i v prohlížeči.
 
 Seznamy a naučené položky jsou uložené v prohlížeči (localStorage).
+
+## Ranní aktualizace cen
+Server si pamatuje hledané položky (`data/queries.json`) a každé ráno v **6:00 pražského času** znovu stáhne jejich akce.
+Aplikace v telefonu bere ceny staršího data než dnešních 6:00 jako zastaralé a načte nové. Hodina jde změnit přes `PRICE_REFRESH_HOUR`.
+Položky, které nikdo 30 dní nehledal, se přestanou aktualizovat.
+
+## Ovládání
+- Potažením položky doleva ji smažeš (v oznámení dole jde smazání vrátit).

@@ -43,6 +43,10 @@ input { font: inherit; color: inherit; }
 .deal-summary .muted, .muted { color: var(--muted); font-size: 14px; }
 
 /* Položky seznamu */
+.item-wrap { position: relative; overflow: hidden; }
+.item-del { position: absolute; inset: 0; background: #ff8a6b; display: none; align-items: center; justify-content: flex-end; padding-right: 28px; font-size: 26px; }
+.item-wrap.swiping .item-del { display: flex; }
+.item-wrap > .item { position: relative; background: var(--bg); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .item { display: flex; align-items: center; gap: 16px; padding: 0 16px; min-height: 72px; border-bottom: 1px solid var(--line); }
 .check { width: 30px; height: 30px; border: 2.5px solid var(--blue); border-radius: 50%; flex: none; display: grid; place-items: center; }
 .item.done .check { background: var(--blue); }
@@ -114,5 +118,7 @@ input { font: inherit; color: inherit; }
 .offer .pct { background: var(--red); color: #fff; border-radius: 8px; padding: 1px 6px; font-size: 13px; font-weight: 700; margin-left: 6px; }
 .actions { display: flex; gap: 10px; margin-top: 18px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(170px + env(safe-area-inset-bottom)); background: #444; padding: 12px 18px; border-radius: 12px; z-index: 30; font-size: 15px; }
+.toast { display: flex; align-items: center; gap: 16px; }
+.toast-btn { color: var(--blue); font-weight: 700; }
 .spin { display: inline-block; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
