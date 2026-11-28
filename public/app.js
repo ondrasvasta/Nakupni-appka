@@ -130,9 +130,10 @@ async function loadDeals(names, force) {
 }
 
 // Který obchod je pro seznam nejvýhodnější: nejvíc položek s nejnižší cenou, pak úspora.
+// Počítá se z celého seznamu včetně odškrtnutých položek, aby se doporučení během nákupu neměnilo.
 function bestShops(list) {
   const score = {};
-  for (const it of list.items.filter(i => !i.done)) {
+  for (const it of list.items) {
     const offers = dealsFor(it.name);
     if (!offers || !offers.length) continue;
     offers.forEach((o, idx) => {
@@ -377,14 +378,14 @@ function viewList(l) {
   const order = DB.categories.map(c => c.name);
   todo.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
   const best = bestShops(l)[0];
-  setTimeout(() => loadDeals(todo.map(i => i.name)), 0);
+  setTimeout(() => loadDeals(l.items.map(i => i.name)), 0);
   return `<header class="top list">
     <button class="icon-btn" onclick="go('/')" aria-label="Zpět">←</button>
     <h2>${esc(l.name)}</h2>
-    <button class="icon-btn" onclick="loadDeals(getList('${l.id}').items.filter(i=>!i.done).map(i=>i.name), true)" title="Obnovit akce">🏷️</button>
+    <button class="icon-btn" onclick="loadDeals(getList('${l.id}').items.map(i=>i.name), true)" title="Obnovit akce">🏷️</button>
     <button class="icon-btn" onclick="listMenu('${l.id}')" aria-label="Možnosti">⋮</button>
   </header>
-  ${best && best.best ? `<button class="deal-summary" style="display:block;width:calc(100% - 32px);text-align:left;margin-top:12px" onclick="go('/akce')"><div class="row">${logo(best.shop, 'lg')}<div class="t">Nejvýhodnější je <b>${esc(best.shop)}</b><div class="muted">${best.best} z ${todo.length} položek tu máš nejlevněji v akci</div></div><span>›</span></div></button>` : ''}
+  ${best && best.best ? `<button class="deal-summary" style="display:block;width:calc(100% - 32px);text-align:left;margin-top:12px" onclick="go('/akce')"><div class="row">${logo(best.shop, 'lg')}<div class="t">Nejvýhodnější je <b>${esc(best.shop)}</b><div class="muted">${best.best} z ${l.items.length} položek tu máš nejlevněji v akci</div></div><span>›</span></div></button>` : ''}
   ${dealsError ? `<div class="muted" style="padding:10px 16px">⚠️ ${esc(dealsError)}</div>` : ''}
   ${!l.items.length ? '<div class="empty" style="padding-top:60px">Seznam je prázdný.<br>Přidej položky tlačítkem „Přidat“.</div>' : ''}
   ${todo.map(i => itemRow(l, i)).join('')}
@@ -485,10 +486,11 @@ function addItem(lid, name, category) {
 function viewDeals() {
   const active = S.lists.filter(l => l.items.some(i => !i.done));
   const items = active.flatMap(l => l.items.filter(i => !i.done).map(i => ({ ...i, list: l })));
-  setTimeout(() => loadDeals(items.map(i => i.name)), 0);
-  const ranking = bestShops({ items });
+  const allItems = active.flatMap(l => l.items); // pořadí obchodů z celých seznamů
+  setTimeout(() => loadDeals(allItems.map(i => i.name)), 0);
+  const ranking = bestShops({ items: allItems });
   const withDeals = items.filter(i => (dealsFor(i.name) || []).length);
-  return `<header class="top"><h1>Akce</h1><button class="icon-btn" onclick="loadDeals(${esc(JSON.stringify(items.map(i => i.name)))}, true)" title="Obnovit">⟳</button></header>
+  return `<header class="top"><h1>Akce</h1><button class="icon-btn" onclick="loadDeals(${esc(JSON.stringify(allItems.map(i => i.name)))}, true)" title="Obnovit">⟳</button></header>
   ${dealsError ? `<div class="muted" style="padding:0 20px 12px">⚠️ ${esc(dealsError)}</div>` : ''}
   ${S.myShops ? `<button class="demo-note" style="display:block;text-align:left;width:calc(100% - 32px)" onclick="go('/obchody')">Ukazuju jen akce z tvých ${S.myShops.length} obchodů. Upravit ›</button>` : ''}
   ${!items.length ? '<div class="empty">Přidej položky do seznamu a já najdu, kde jsou ve slevě.</div>' : ''}
