@@ -68,3 +68,27 @@ test('balení a cena za jednotku', () => {
     { shop: 'Tesco', price: 245.9, unit: 'l', unitPrice: 81.97 }, { shop: 'Tesco', price: 10.9, unit: 'l', unitPrice: 21.8 }]);
   assert.deepEqual(best.map(o => o.shop), ['Tesco', 'Albert']);
 });
+
+const { brandOf, summarize, isPostcode } = require('../src/nearby');
+test('rozpoznání řetězců z OpenStreetMap', () => {
+  assert.equal(brandOf({ brand: 'Lidl' }), 'Lidl');
+  assert.equal(brandOf({ name: 'Flop TOP Kolín' }), 'Flop Top');
+  assert.equal(brandOf({ name: 'COOP Jednota' }), 'COOP');
+  assert.equal(brandOf({ brand: 'Albert Heijn' }), null);
+  assert.equal(brandOf({ name: 'Potraviny U Nováků' }), null);
+  assert.equal(brandOf({ brand: 'dm' }), 'dm');
+  assert.equal(brandOf({ name: 'Žabka' }), 'Žabka');
+  assert.ok(isPostcode('280 02') && isPostcode('28002') && !isPostcode('Kolín'));
+});
+test('nejbližší pobočka a počet poboček', () => {
+  const c = { lat: 50.028, lon: 15.2 };
+  const r = summarize([
+    { tags: { brand: 'Lidl', 'addr:street': 'Polepská' }, lat: 50.03, lon: 15.21 },
+    { tags: { brand: 'Lidl' }, center: { lat: 50.06, lon: 15.25 } },
+    { tags: { brand: 'Kaufland' }, lat: 50.02, lon: 15.19 },
+    { tags: { name: 'Večerka' }, lat: 50.028, lon: 15.2 },
+  ], c);
+  assert.deepEqual(r.map(s => [s.shop, s.count]), [['Lidl', 2], ['Kaufland', 1]]); // seřazeno podle vzdálenosti
+  assert.ok(r[0].km > 0.5 && r[0].km < 1);
+  assert.equal(r[0].where, 'Polepská');
+});

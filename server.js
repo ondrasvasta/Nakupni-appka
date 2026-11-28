@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { fetchKupi, demoDeals } = require('./src/kupi');
+const { nearby } = require('./src/nearby');
 
 const PORT = process.env.PORT || 3000;
 const MODE = process.env.DEALS_MODE || 'live'; // live | demo
@@ -88,6 +89,14 @@ function json(res, code, data) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+
+  if (url.pathname === '/api/nearby') {
+    const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
+    const r = Math.min(30, Math.max(1, +url.searchParams.get('r') || 10));
+    if (!q) return json(res, 400, { error: 'Zadej obec nebo PSČ.' });
+    try { return json(res, 200, await nearby(q, r)); }
+    catch (e) { return json(res, 502, { error: `Vyhledání okolí selhalo (${e.message}).` }); }
+  }
 
   if (url.pathname === '/api/deals') {
     const qs = url.searchParams.getAll('q').map(s => s.trim()).filter(Boolean).slice(0, 60);

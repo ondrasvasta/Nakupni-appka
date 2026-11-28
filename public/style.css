@@ -158,3 +158,15 @@ input { font: inherit; color: inherit; }
 /* Skutečná loga obchodů */
 .logo.img { background: #fff; overflow: visible; }
 .logo.img img { width: 100%; height: 100%; border-radius: 50%; display: block; }
+
+/* Lokalita v Mých obchodech */
+.loc-card { background: var(--card); border-radius: var(--radius); margin: 0 16px 18px; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.loc-label { font-weight: 600; font-size: 17px; display: block; margin-bottom: 8px; }
+.loc-row { display: flex; gap: 8px; }
+.loc-row input { flex: 1; min-width: 0; width: 100%; background: var(--card2); border: 0; border-radius: 14px; padding: 14px; outline: none; font-size: 17px; }
+.loc-go { flex: none; padding: 12px 20px; font-size: 17px; }
+.loc-radius { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 15px; margin-top: 10px; }
+.loc-radius .chip { padding: 6px 12px; }
+.loc-msg { margin: 0; font-size: 15px; }
+.loc-msg.warn { color: #ffb4ab; }
+.shop-row .dist { display: block; color: var(--muted); font-size: 13px; }

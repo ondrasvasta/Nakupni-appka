@@ -10,6 +10,8 @@ Nákupní seznam ve stylu Listonicu (bez reklam) s porovnáním slevových akcí
 - **Databáze ~430 položek** v 21 kategoriích (`public/products.json`) s kreslenými ikonami (`public/icons/`). Nové položky se automaticky zařadí do kategorie (např. „kuřecí řízek“ → maso) a **ukládají se do paměti**. Když kategorii změníš, aplikace si to zapamatuje. Nejčastěji kupované položky se nabízejí jako první.
 - Úprava položky (množství, jednotka, poznámka, kategorie), přejmenování/duplikace/sdílení/mazání seznamu.
 - **Mé obchody**: vybereš si obchody, kam chodíš (např. Kaufland, Billa, Lidl). Akce z ostatních obchodů se nikde neukazují.
+  Po zadání obce nebo PSČ a okruhu (2–20 km) appka najde prodejny v okolí (OpenStreetMap: Nominatim + Overpass),
+  ukáže vzdálenost k nejbližší pobočce a jedním tlačítkem nastaví sledování jen obchodů v okolí.
 - PWA: jde přidat na plochu telefonu a funguje i offline (kromě načítání akcí).
 
 ## Spuštění

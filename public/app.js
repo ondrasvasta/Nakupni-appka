@@ -535,14 +535,27 @@ const ALL_SHOPS = SHOP_GROUPS.flatMap(g => g[1]);
 
 function viewShops() {
   const n = S.myShops ? S.myShops.length : ALL_SHOPS.length;
+  const L = S.location;
+  const near = L && L.shops ? Object.fromEntries(L.shops.map(x => [x.shop, x])) : null;
   return `<header class="top"><h1>Mé obchody</h1></header>
+  <section class="loc-card">
+    <form id="loc-form" onsubmit="event.preventDefault(); findNearby(this)">
+      <label for="loc-q" class="loc-label">Moje lokalita</label>
+      <div class="loc-row"><input id="loc-q" name="q" type="text" placeholder="Obec nebo PSČ, např. Kolín nebo 280 02" value="${esc(L ? L.query : '')}" autocomplete="postal-code" enterkeyhint="search">
+        <button class="btn green loc-go" ${locLoading ? 'disabled' : ''}>${locLoading ? '<span class="spin">⟳</span>' : 'Najít'}</button></div>
+      <div class="loc-radius">Okruh ${[2, 5, 10, 20].map(r => `<button type="button" class="chip ${(L ? L.radius : 10) === r ? 'on' : ''}" onclick="setRadius(${r})">${r} km</button>`).join('')}</div>
+    </form>
+    ${locError ? `<p class="loc-msg warn">${esc(locError)}</p>` : ''}
+    ${L && L.shops ? `<p class="loc-msg">Do ${L.radius} km od <b>${esc(L.place.name)}</b>${L.place.postcode ? ` (${esc(L.place.postcode)})` : ''} je ${L.shops.length ? `${L.shops.length} ${L.shops.length < 5 ? 'obchody' : 'obchodů'} z kupi.cz` : 'žádný obchod z kupi.cz'}.</p>
+      ${L.shops.length ? `<button class="btn blue" style="width:100%" onclick="watchNearby()">Sledovat jen obchody v okolí</button>` : ''}` : ''}
+  </section>
   <p class="shops-intro">Vyber obchody, kam chodíš nakupovat. Akce z ostatních obchodů ti nebudu ukazovat.</p>
   <div class="shops-bar"><span class="muted">${S.myShops ? `Sleduješ ${n} z ${ALL_SHOPS.length}` : 'Sleduješ všechny obchody'}</span>
     <span><button class="link-btn" onclick="setAllShops(true)">Vybrat vše</button> · <button class="link-btn" onclick="setAllShops(false)">Zrušit vše</button></span></div>
   ${S.myShops && !S.myShops.length ? '<div class="demo-note warn">Nemáš vybraný žádný obchod, takže neuvidíš žádné akce.</div>' : ''}
   ${SHOP_GROUPS.map(([g, shops]) => `<h3 class="section-title small">${g}</h3><section class="shop-list">
-    ${shops.map(s => { const on = watched(s); return `<button class="shop-row" role="switch" aria-checked="${on}" onclick="toggleShop(this.dataset.s)" data-s="${esc(s)}">
-      ${logo(s, 'lg')}<span class="t">${esc(s)}</span><span class="switch ${on ? 'on' : ''}"></span></button>`; }).join('')}
+    ${(near ? [...shops].sort((x, y) => (near[x] ? near[x].km : 1e9) - (near[y] ? near[y].km : 1e9)) : shops).map(s => { const on = watched(s); return `<button class="shop-row" role="switch" aria-checked="${on}" onclick="toggleShop(this.dataset.s)" data-s="${esc(s)}">
+      ${logo(s, 'lg')}<span class="t">${esc(s)}${near ? `<span class="dist">${near[s] ? `${near[s].km.toLocaleString('cs-CZ')} km${near[s].count > 1 ? ` · ${near[s].count} pobočky` : ''}` : `dál než ${L.radius} km`}</span>` : ''}</span><span class="switch ${on ? 'on' : ''}"></span></button>`; }).join('')}
   </section>`).join('')}
   ${nav('shops')}`;
 }
@@ -552,6 +565,33 @@ function toggleShop(shop) {
   if (i >= 0) cur.splice(i, 1); else cur.push(shop);
   S.myShops = cur.length === ALL_SHOPS.length ? null : cur;
   save(); render();
+}
+// Lokalita: najde obchody v okolí zadané obce / PSČ (server → OpenStreetMap)
+let locLoading = false, locError = null, locRadius = null;
+function setRadius(r) {
+  locRadius = r;
+  if (S.location) { S.location.radius = r; if (S.location.query) return findNearby(null, S.location.query); }
+  render();
+}
+async function findNearby(form, query) {
+  const q = (query || form.q.value).trim();
+  if (!q) { locError = 'Zadej obec nebo PSČ.'; return render(); }
+  const r = locRadius || (S.location && S.location.radius) || 10;
+  locLoading = true; locError = null; render();
+  try {
+    const res = await fetch(`api/nearby?q=${encodeURIComponent(q)}&r=${r}`);
+    const d = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+    if (!res.ok || d.error) throw new Error(d.error || `HTTP ${res.status}`);
+    S.location = { query: q, radius: r, place: d.place, shops: d.shops, t: Date.now() };
+    save();
+  } catch (e) {
+    locError = e.message.startsWith('HTTP') ? `Okolí teď nejde vyhledat (${e.message}).` : e.message;
+  } finally { locLoading = false; render(); }
+}
+function watchNearby() {
+  const near = (S.location.shops || []).map(x => x.shop).filter(s => ALL_SHOPS.includes(s));
+  S.myShops = near.length === ALL_SHOPS.length ? null : near;
+  save(); render(); toast(`Sleduješ ${near.length} obchodů v okolí`);
 }
 function setAllShops(on) { S.myShops = on ? null : []; save(); render(); }
 
