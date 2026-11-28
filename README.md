@@ -32,4 +32,5 @@ Aplikace v telefonu bere ceny staršího data než dnešních 6:00 jako zastaral
 Položky, které nikdo 30 dní nehledal, se přestanou aktualizovat.
 
 ## Ovládání
-- Potažením položky doleva ji smažeš (v oznámení dole jde smazání vrátit).
+- Potažením položky doprava ji označíš jako koupenou (zelený pruh s fajfkou), u koupené ji tím vrátíš zpět.
+- Potažením doleva ji smažeš (v oznámení dole jde smazání vrátit).

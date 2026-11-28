@@ -295,7 +295,7 @@ function itemRow(l, it) {
   const shops = offers && offers.length ? `<button class="shops" onclick="showOffers('${l.id}','${it.id}')" aria-label="Akce">
       ${offers.slice(0, 3).map((o, i) => logo(o.shop, i === 0 ? 'best' : '')).join('')}</button>` : loading ? '<span class="muted spin">⟳</span>' : '';
   const dealLine = offers && offers.length ? `<div class="deal-line">od ${kc(offers[0].price)} v ${esc(offers[0].shop)}${offers[0].discount ? ` (−${offers[0].discount} %)` : ''}</div>` : '';
-  return `<div class="item-wrap" data-l="${l.id}" data-i="${it.id}"><div class="item-del" aria-hidden="true">🗑️</div><div class="item ${it.done ? 'done' : ''}">
+  return `<div class="item-wrap" data-l="${l.id}" data-i="${it.id}"><div class="item-del" aria-hidden="true">🗑️</div><div class="item-ok" aria-hidden="true"></div><div class="item ${it.done ? 'done' : ''}">
     <button class="check" onclick="toggle('${l.id}','${it.id}')" aria-label="Koupeno"></button>
     <button class="body" onclick="editItem('${l.id}','${it.id}')">
       <span class="title">${esc(it.name)}</span>${it.qty > 1 || it.unit ? `<span class="qty">${esc(it.qty)}${it.unit ? ' ' + esc(it.unit) : '×'}</span>` : ''}
@@ -315,7 +315,7 @@ function removeItem(lid, iid) {
   toast(`Smazáno: ${it.name}`, 'Vrátit', () => { l.items.splice(Math.min(idx, l.items.length), 0, it); touch(lid); });
 }
 
-// Swipe doleva = smazat položku
+// Swipe doleva = smazat položku, swipe doprava = koupeno
 let swipe = null, swallowClick = false;
 document.addEventListener('pointerdown', e => {
   const el = e.target.closest('.item-wrap > .item');
@@ -327,13 +327,19 @@ document.addEventListener('pointermove', e => {
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
   if (!swipe.active) {
     if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
-    if (dx < -10 && Math.abs(dx) > Math.abs(dy)) {
-      swipe.active = true; swipe.el.style.transition = 'none'; swipe.wrap.classList.add('swiping');
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+      swipe.active = true; swipe.el.style.transition = 'none';
       try { swipe.el.setPointerCapture(e.pointerId); } catch {}
     } else return;
   }
-  swipe.dx = Math.min(0, dx);
-  swipe.el.style.transform = `translateX(${swipe.dx}px)`;
+  swipe.dx = dx;
+  const w = swipe.wrap;
+  w.classList.toggle('swiping', dx < 0);
+  w.classList.toggle('swiping-right', dx > 0);
+  // doprava jen o kus (jako v Listonicu), za hranicí se kolečko zaškrtne
+  const shown = dx > 0 ? Math.min(dx, w.offsetWidth * 0.4) : dx;
+  w.classList.toggle('ok-ready', dx > okThreshold(w));
+  swipe.el.style.transform = `translateX(${shown}px)`;
 });
 function endSwipe(cancel) {
   if (!swipe) return;
@@ -342,16 +348,21 @@ function endSwipe(cancel) {
   if (!active) return;
   swallowClick = true; setTimeout(() => swallowClick = false, 50);
   el.style.transition = 'transform .2s ease';
-  if (!cancel && dx < -Math.min(120, wrap.offsetWidth * 0.3)) {
+  if (!cancel && dx > okThreshold(wrap)) {
+    const [lid, iid] = [wrap.dataset.l, wrap.dataset.i];
+    el.style.transform = '';
+    setTimeout(() => toggle(lid, iid), 220);
+  } else if (!cancel && dx < -Math.min(120, wrap.offsetWidth * 0.3)) {
     el.style.transform = 'translateX(-100%)';
     wrap.style.transition = 'height .2s ease .15s'; wrap.style.height = wrap.offsetHeight + 'px';
     requestAnimationFrame(() => wrap.style.height = '0px');
     setTimeout(() => removeItem(wrap.dataset.l, wrap.dataset.i), 360);
   } else {
     el.style.transform = '';
-    setTimeout(() => wrap.classList.remove('swiping'), 200);
+    setTimeout(() => wrap.classList.remove('swiping', 'swiping-right', 'ok-ready'), 200);
   }
 }
+const okThreshold = w => Math.min(90, w.offsetWidth * 0.22);
 document.addEventListener('pointerup', () => endSwipe(false));
 document.addEventListener('pointercancel', () => endSwipe(true));
 document.addEventListener('click', e => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
