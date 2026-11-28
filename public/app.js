@@ -97,9 +97,11 @@ const pending = new Set();
 const failed = {}; // při chybě to minutu nezkoušet znovu
 let dealsError = null;
 
+// Mé obchody: S.myShops = null znamená všechny obchody
+const watched = shop => !S.myShops || S.myShops.includes(shop);
 function dealsFor(name) {
   const c = dealsCache[norm(name)];
-  return c && c.t >= lastRefresh() ? c.v : null;
+  return c && c.t >= lastRefresh() ? c.v.filter(o => watched(o.shop)) : null;
 }
 
 async function loadDeals(names, force) {
@@ -180,7 +182,7 @@ const go = h => { location.hash = h; };
 
 function nav(active) {
   const b = (id, i, t, h) => `<button class="${active === id ? 'on' : ''}" onclick="go('${h}')"><span class="i">${i}</span>${t}</button>`;
-  return `<nav class="nav">${b('home', '🏠', 'Domů', '/')}${b('lists', '📋', 'Seznamy', '/seznamy')}${b('deals', '🏷️', 'Akce', '/akce')}</nav>`;
+  return `<nav class="nav">${b('home', '🏠', 'Domů', '/')}${b('lists', '📋', 'Seznamy', '/seznamy')}${b('deals', '🏷️', 'Akce', '/akce')}${b('shops', '🏪', 'Mé obchody', '/obchody')}</nav>`;
 }
 
 function render() {
@@ -189,6 +191,7 @@ function render() {
   if (r[0] === 'seznam' && getList(r[1])) app.innerHTML = r[2] === 'pridat' ? viewAdd(getList(r[1])) : viewList(getList(r[1]));
   else if (r[0] === 'seznamy') app.innerHTML = viewAllLists();
   else if (r[0] === 'akce') app.innerHTML = viewDeals();
+  else if (r[0] === 'obchody') app.innerHTML = viewShops();
   else app.innerHTML = viewHome();
   const inp = $('#add-input');
   if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
@@ -487,12 +490,43 @@ function viewDeals() {
   const withDeals = items.filter(i => (dealsFor(i.name) || []).length);
   return `<header class="top"><h1>Akce</h1><button class="icon-btn" onclick="loadDeals(${esc(JSON.stringify(items.map(i => i.name)))}, true)" title="Obnovit">⟳</button></header>
   ${dealsError ? `<div class="muted" style="padding:0 20px 12px">⚠️ ${esc(dealsError)}</div>` : ''}
+  ${S.myShops ? `<button class="demo-note" style="display:block;text-align:left;width:calc(100% - 32px)" onclick="go('/obchody')">Ukazuju jen akce z tvých ${S.myShops.length} obchodů. Upravit ›</button>` : ''}
   ${!items.length ? '<div class="empty">Přidej položky do seznamu a já najdu, kde jsou ve slevě.</div>' : ''}
   ${ranking.length ? `<h3 class="section-title">Pořadí obchodů</h3><section class="deal-summary">${ranking.map((s, i) => `<div class="row">${logo(s.shop, 'lg' + (i === 0 ? ' best' : ''))}<div class="t"><b>${esc(s.shop)}</b><div class="muted">${s.best}× nejlevněji · ${s.any}× v akci</div></div></div>`).join('')}</section>` : ''}
   ${withDeals.length ? `<h3 class="section-title">Položky v akci</h3><section class="deal-summary">${withDeals.map(i => { const o = dealsFor(i.name)[0]; return `<button class="row" style="width:100%;text-align:left" onclick="showOffers('${i.list.id}','${i.id}')"><span class="cat">${icon(i.category)}</span><div class="t">${esc(i.name)}<div class="muted">${esc(i.list.name)}</div></div><b>${kc(o.price)}</b>${logo(o.shop, 'best')}</button>`; }).join('')}</section>` : ''}
   ${items.length && pending.size ? '<div class="empty"><span class="spin">⟳</span> Hledám akce…</div>' : ''}
   ${nav('deals')}`;
 }
+
+// ---------- Mé obchody ----------
+const SHOP_GROUPS = [
+  ['Supermarkety a diskonty', ['Lidl', 'Kaufland', 'Albert', 'Billa', 'Penny', 'Tesco', 'Globus', 'Norma', 'COOP', 'Makro', 'Ratio', 'Terno', 'Tamda', 'Hruška', 'Flop', 'Trefa', 'JIP', 'Žabka', 'Bala', 'CBA']],
+  ['Drogerie', ['Rossmann', 'dm', 'Teta']],
+  ['Ostatní', ['Pepco', 'Action']],
+];
+const ALL_SHOPS = SHOP_GROUPS.flatMap(g => g[1]);
+
+function viewShops() {
+  const n = S.myShops ? S.myShops.length : ALL_SHOPS.length;
+  return `<header class="top"><h1>Mé obchody</h1></header>
+  <p class="shops-intro">Vyber obchody, kam chodíš nakupovat. Akce z ostatních obchodů ti nebudu ukazovat.</p>
+  <div class="shops-bar"><span class="muted">${S.myShops ? `Sleduješ ${n} z ${ALL_SHOPS.length}` : 'Sleduješ všechny obchody'}</span>
+    <span><button class="link-btn" onclick="setAllShops(true)">Vybrat vše</button> · <button class="link-btn" onclick="setAllShops(false)">Zrušit vše</button></span></div>
+  ${S.myShops && !S.myShops.length ? '<div class="demo-note warn">Nemáš vybraný žádný obchod, takže neuvidíš žádné akce.</div>' : ''}
+  ${SHOP_GROUPS.map(([g, shops]) => `<h3 class="section-title small">${g}</h3><section class="shop-list">
+    ${shops.map(s => { const on = watched(s); return `<button class="shop-row" role="switch" aria-checked="${on}" onclick="toggleShop(this.dataset.s)" data-s="${esc(s)}">
+      ${logo(s, 'lg')}<span class="t">${esc(s)}</span><span class="switch ${on ? 'on' : ''}"></span></button>`; }).join('')}
+  </section>`).join('')}
+  ${nav('shops')}`;
+}
+function toggleShop(shop) {
+  const cur = S.myShops ? [...S.myShops] : [...ALL_SHOPS];
+  const i = cur.indexOf(shop);
+  if (i >= 0) cur.splice(i, 1); else cur.push(shop);
+  S.myShops = cur.length === ALL_SHOPS.length ? null : cur;
+  save(); render();
+}
+function setAllShops(on) { S.myShops = on ? null : []; save(); render(); }
 
 // ---------- Start ----------
 fetch('products.json').then(r => r.json()).then(d => {

@@ -128,3 +128,20 @@ input { font: inherit; color: inherit; }
 .toast-btn { color: var(--blue); font-weight: 700; }
 .spin { display: inline-block; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Mé obchody */
+.shops-intro { margin: 0 20px 14px; color: var(--muted); font-size: 16px; }
+.shops-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 20px 18px; font-size: 15px; }
+.link-btn { color: var(--blue); font-weight: 600; font-size: 15px; }
+.section-title.small { font-size: 15px; color: var(--muted); font-weight: 600; margin: 18px 20px 8px; }
+.shop-list { background: var(--card); border-radius: var(--radius); margin: 0 16px; padding: 0 16px; }
+.shop-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.shop-row:last-child { border-bottom: 0; }
+.shop-row .t { flex: 1; font-size: 18px; }
+.switch { width: 52px; height: 32px; border-radius: 16px; background: #48494f; position: relative; flex: none; transition: background .2s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px #0006; }
+.switch.on { background: var(--green); }
+.switch.on::after { transform: translateX(20px); }
+.demo-note { margin: 0 16px 16px; padding: 12px 16px; border-radius: 16px; background: var(--card); color: var(--text); font-size: 14px; }
+.demo-note.warn { background: #3a2422; color: #ffb4ab; }
+.nav button { font-size: 13px; }
