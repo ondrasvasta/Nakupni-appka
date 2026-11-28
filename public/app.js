@@ -150,7 +150,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kc = v => v.toLocaleString('cs-CZ', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' Kč';
 const logo = (shop, cls = '') => { const st = shopStyle(shop); return `<span class="logo ${cls}" title="${esc(shop)}" style="background:${st.bg};color:${st.fg}">${esc(st.t)}</span>`; };
-const icon = cat => ICON[cat] || '🛒';
+const icon = cat => `<img class="ci" src="${ICON[cat] || ICON['Ostatní']}" alt="">`;
 const getList = id => S.lists.find(l => l.id === id);
 const today = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`; };
 
@@ -399,7 +399,7 @@ function toggle(lid, iid) { const it = getList(lid).items.find(i => i.id === iid
 function showOffers(lid, iid) {
   const it = getList(lid).items.find(i => i.id === iid);
   const offers = dealsFor(it.name) || [];
-  openSheet(`<h3>${icon(it.category)} ${esc(it.name)} – akce</h3>
+  openSheet(`<h3 class="h-ico"><span class="cat sm">${icon(it.category)}</span> ${esc(it.name)} – akce</h3>
     ${offers.map((o, i) => `<div class="offer">${logo(o.shop, 'lg' + (i === 0 ? ' best' : ''))}
       <div class="t"><b>${esc(o.shop)}</b>${o.name && norm(o.name) !== norm(it.name) ? `<div class="muted">${esc(o.name)}</div>` : ''}${o.validTo ? `<div class="muted">platí do ${esc(o.validTo)}</div>` : ''}</div>
       <span class="p">${kc(o.price)}</span>${o.discount ? `<span class="pct">−${o.discount}%</span>` : ''}</div>`).join('')}
@@ -417,7 +417,7 @@ function editItem(lid, iid) {
       <input type="text" name="unit" placeholder="ks, kg, l…" value="${esc(it.unit || '')}" style="width:110px"></div></div>
     <label class="field"><span>Poznámka</span><input type="text" name="note" value="${esc(it.note || '')}" placeholder="např. značka, gramáž"></label>
     <div class="field"><span>Kategorie (zapamatuji si ji)</span></div>
-    <div class="cat-grid">${DB.categories.map(c => `<button type="button" data-cat="${esc(c.name)}" class="${c.name === cat ? 'on' : ''}"><span class="e">${c.icon}</span>${esc(c.name)}</button>`).join('')}</div>
+    <div class="cat-grid">${DB.categories.map(c => `<button type="button" data-cat="${esc(c.name)}" class="${c.name === cat ? 'on' : ''}"><span class="e">${icon(c.name)}</span>${esc(c.name)}</button>`).join('')}</div>
     <div class="actions"><button type="button" class="btn grey" id="del">🗑️ Smazat</button><button class="btn blue">Uložit</button></div>
   </form>`, el => {
     const f = el.querySelector('form');
@@ -459,7 +459,7 @@ function viewAdd(l) {
     <input id="add-input" placeholder="Co potřebuješ koupit?" value="${esc(addQuery)}" autocomplete="off" enterkeyhint="done"
       oninput="addQuery=this.value; render()" onkeydown="if(event.key==='Enter'&&this.value.trim()){addItem('${l.id}', this.value.trim()); addQuery=''; render();}">
   </div>
-  ${!q ? `<div class="cat-chips"><button class="chip ${!addCat ? 'on' : ''}" onclick="addCat=null;render()">⭐ Časté</button>${DB.categories.map(c => `<button class="chip ${addCat === c.name ? 'on' : ''}" onclick="addCat=this.dataset.c;render()" data-c="${esc(c.name)}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>` : ''}
+  ${!q ? `<div class="cat-chips"><button class="chip ${!addCat ? 'on' : ''}" onclick="addCat=null;render()">⭐ Časté</button>${DB.categories.map(c => `<button class="chip ${addCat === c.name ? 'on' : ''}" onclick="addCat=this.dataset.c;render()" data-c="${esc(c.name)}">${icon(c.name)} ${esc(c.name)}</button>`).join('')}</div>` : ''}
   ${guessed ? sugg({ name: addQuery.trim(), category: guessed }).replace('class="c">', 'class="c">Nová položka · ') : ''}
   ${prods.slice(0, 80).map(sugg).join('')}
   ${!q && !addCat && !prods.length ? '<div class="empty">Začni psát nebo vyber kategorii.<br>Položky, které přidáváš, si zapamatuji.</div>' : ''}
@@ -500,6 +500,20 @@ function viewDeals() {
   ${nav('deals')}`;
 }
 
+// Převod položek se starými názvy kategorií (např. „Ovoce“ → „Ovoce a zelenina“)
+function migrateCategories() {
+  const known = new Set(DB.categories.map(c => c.name));
+  const fix = (name, cat) => {
+    if (known.has(cat)) return cat;
+    const exact = DB.products.find(p => norm(p.name) === norm(name));
+    return exact ? exact.category : (DB.migrate || {})[cat] || 'Ostatní';
+  };
+  let changed = false;
+  for (const l of S.lists) for (const it of l.items) { const c = fix(it.name, it.category); if (c !== it.category) { it.category = c; changed = true; } }
+  for (const v of Object.values(S.learned)) { const c = fix(v.name, v.category); if (c !== v.category) { v.category = c; changed = true; } }
+  if (changed) save();
+}
+
 // ---------- Mé obchody ----------
 const SHOP_GROUPS = [
   ['Supermarkety a diskonty', ['Lidl', 'Kaufland', 'Albert', 'Billa', 'Penny', 'Tesco', 'Globus', 'Norma', 'COOP', 'Makro', 'Ratio', 'Terno', 'Tamda', 'Hruška', 'Flop', 'Trefa', 'JIP', 'Žabka', 'Bala', 'CBA']],
@@ -534,6 +548,7 @@ function setAllShops(on) { S.myShops = on ? null : []; save(); render(); }
 fetch('products.json').then(r => r.json()).then(d => {
   DB = d;
   d.categories.forEach(c => ICON[c.name] = c.icon);
+  migrateCategories();
   render();
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
